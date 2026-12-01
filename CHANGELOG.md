@@ -8,11 +8,17 @@ All notable frontend publish changes should be documented in this file.
 
 ### Changed
 
-- [2026-12-01 10:42:43 AM +00:00] Document username-based profile storage and the backend migration command.
+### Fixed
+
+## 6.2.2 - 2026-12-01
+
+### Changed
+
+- username-based profile storage and the backend migration command.
 
 ### Fixed
 
-- [2026-12-01 10:46:27 AM +00:00] Show the server-reported profile filename in Settings.
+- Show the server-reported profile filename in Settings.
 
 ## 6.2.1 - 2026-11-27
 
