@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from threading import Event, Thread
 from time import monotonic
+from urllib.parse import unquote
 
 import requests
 from PyQt6.QtCore import QEventLoop, QPoint, QRect, QSettings, Qt, QTimer
@@ -71,11 +72,12 @@ class ArtistSettings(SettingsManager):
         self.artist = artist
         self.workstation = workstation
         self.url = f"{server}/api/artist-profiles/{artist['id']}"
-        self._settings_path = f"{server} · profiles/{artist['id']}.yaml"
         self.save_error = ""
         self.headers = {"X-ShotBox-User": artist["username"]}
         response = requests.get(self.url, headers=self.headers, timeout=5)
         response.raise_for_status()
+        profile_path = response.headers.get("X-Shotbox-Profile-Path")
+        self._settings_path = f"{server} · profiles/{unquote(profile_path)}" if profile_path else self.url
         document = response.json()
         self.revision = document["revision"]
         self.saved = document["settings"]

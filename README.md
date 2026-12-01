@@ -14,9 +14,14 @@ Django users in the VFX group. Shotbox prepares the last artist’s workspace wh
 use it prepares the first available artist. Click to enter. Choosing a different
 artist loads their workspace in the picker. Settings shows the active artist. Relaunch Shotbox to switch artists.
 
-The backend stores preferences in `profiles/<artist-id>.yaml` under the backend
+The backend stores preferences in `profiles/<username>.yaml` under the backend
 installation. Set `SHOTBOX_PROFILE_ROOT` to a persistent writable directory to
-override this location. Include it in server backups. The picker uses the trusted
+override this location. Include it in server backups. When upgrading from numeric
+filenames, run `python manage.py migrate_artist_profiles --dry-run` in the backend
+directory to review the mappings. Stop the backend, run
+`python manage.py migrate_artist_profiles`, then restart it. The command preserves
+settings and revisions and can be rerun after interruption. After an account rename,
+opening its profile updates the filename. Special filename characters are escaped. The picker uses the trusted
 desktop API and identifies the session by selection. Deploy it within the studio's
 trusted network. A newer save from another session causes a revision conflict.
 Reopen Shotbox to load that revision before editing again.
