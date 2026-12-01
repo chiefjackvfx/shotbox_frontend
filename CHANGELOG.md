@@ -10,6 +10,12 @@ All notable frontend publish changes should be documented in this file.
 
 ### Fixed
 
+## 6.2.4 - 2026-12-01
+
+### Added
+
+- bump
+
 ## 6.2.3 - 2026-12-01
 
 ### Added
