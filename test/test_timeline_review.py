@@ -309,6 +309,36 @@ class NativeReviewTests(unittest.TestCase):
         picture.fit()
         self.assertEqual(picture.zoom, 1.)
 
+    def test_reference_volume_tracks_playhead_without_visible_overlay(self):
+        ref = self.page.reference
+        ref.media = {"path": "guide.mp4", "fps": 25, "frame_count": 60, "has_audio": True}
+        ref._controls(True)
+        ref.opacity.setValue(0)
+        ref.enabled.setChecked(True)
+        self.assertEqual(ref.volume.value(), 0)
+        ref.volume.setValue(60)
+        self.page.playing = True
+        self.page.playback_speed = 2
+        self.page.frame = self.page.edit.start + 30
+        with mock.patch("timeline_review_reference.QMediaPlayer") as player_type, \
+                mock.patch("timeline_review_reference.QAudioOutput") as output:
+            player = player_type.return_value
+            ref.offset.setValue(5)
+            player.setPosition.assert_called_with(1000)
+            player.setPlaybackRate.assert_called_with(2)
+            output.return_value.setVolume.assert_called_with(.6)
+            player.play.assert_called_once()
+            self.page._decode_busy = True
+            self.page._tick()
+            player.pause.assert_called_once()
+            self.page.direction = -1
+            ref.sync_audio()
+            self.assertEqual(player.pause.call_count, 2)
+            ref.clear()
+            player.stop.assert_called_once()
+            self.assertEqual(ref.volume.value(), 60)
+            self.assertFalse(ref.volume.isEnabled())
+
     def test_reference_detects_saved_path_and_preserves_manual_override_on_refresh(self):
         reference = self.page.reference
         FakeAPI.timeline['online_reference'] = 'Z:/PROJECTS/reference.mov'

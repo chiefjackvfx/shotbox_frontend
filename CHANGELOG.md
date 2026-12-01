@@ -6,6 +6,10 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
+- [2026-12-01 02:03:32 PM +00:00] Allow local previews to use interactive Nuke licences.
+
+- [2026-12-01 01:02:26 PM +00:00] Add synchronized reference audio and volume to Timeline Review.
+
 ### Changed
 
 ### Fixed

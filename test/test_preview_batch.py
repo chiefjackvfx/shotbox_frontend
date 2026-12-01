@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 
 import app_cache
-from nuke_headless_tasks import PreviewGenerator
+from nuke_headless_tasks import PreviewGenerator, build_preview_command
 import preview_batch
 
 
@@ -58,6 +58,16 @@ class PreviewBatchTests(unittest.TestCase):
 
     def arguments(self, name="one.mp4", **extra):
         return {"output_path": str(self.directory / name), **extra}
+
+    def test_license_selection_applies_to_single_and_batch_launches(self):
+        executable = self.directory / "Nuke"
+        executable.touch()
+        for interactive in (False, True):
+            generator = PreviewGenerator(str(executable), interactive_license=interactive)
+            single = build_preview_command(str(executable), "in.mov", "out.mp4", interactive_license=interactive)
+            with generator.preview_batch() as worker:
+                for command in (single, worker.command):
+                    self.assertEqual("-i" in command[:command.index("-t")], interactive)
 
     def test_reuses_one_process_and_returns_frame_progress_for_multiple_jobs(self):
         lines = []

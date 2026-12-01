@@ -3630,7 +3630,10 @@ class ShotCard(QWidget):
         nuke_exe_path = settings.get("nuke_exe_path", "")
 
         # Create the preview generator
-        generator = PreviewGenerator(nuke_path=nuke_exe_path or None)
+        generator = PreviewGenerator(
+            nuke_path=nuke_exe_path or None,
+            interactive_license=settings.get("preview_interactive_license", False),
+        )
         
         # Validate Nuke is available
         if not generator.nuke_available:

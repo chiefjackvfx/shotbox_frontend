@@ -21,7 +21,7 @@ from themes import DEFAULT_THEME, apply_theme
 LOCAL_KEYS = {
     "nuke_exe_path", "threede_exe_path", "houdini_exe_path",
     "houdini_user_pref_dir", "deadline_client", "deadline_shared_roots",
-    "preview_output_subdir",
+    "preview_output_subdir", "preview_interactive_license",
 }
 PORTABLE_KEYS = DEFAULT_SETTINGS.keys() - LOCAL_KEYS - {"django_username", "server_url"}
 

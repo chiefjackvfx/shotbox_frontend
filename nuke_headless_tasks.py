@@ -972,7 +972,8 @@ def build_preview_command(
     colourspace: str = "sRGB",
     fps: float = 25,
     quality: str = PreviewConfig.DEFAULT_QUALITY,
-    headless_script: Optional[str] = None
+    headless_script: Optional[str] = None,
+    *, interactive_license: bool = False,
 ) -> List[str]:
     """
     Build the command line for running Nuke headless preview generation.
@@ -997,6 +998,7 @@ def build_preview_command(
     
     return [
         nuke_exe,
+        *(["-i"] if interactive_license else []),
         "-t", headless_script, "make_preview",
         "--input", str(input_path),
         "--output", str(output_path),
@@ -1115,13 +1117,14 @@ class PreviewGenerator:
             print(f"Error: {result.error}")
     """
     
-    def __init__(self, nuke_path: Optional[str] = None):
+    def __init__(self, nuke_path: Optional[str] = None, *, interactive_license: bool = False):
         """
         Initialize the preview generator.
         
         Args:
             nuke_path: Optional explicit path to Nuke executable
         """
+        self._interactive_license = interactive_license
         self._nuke_path = nuke_path
         self._cached_nuke_exe = None
         self._preview_worker = None
@@ -1130,7 +1133,9 @@ class PreviewGenerator:
         """Lazily reuse one headless process until end_preview_batch is called."""
         if self._preview_worker is None:
             from preview_batch import PreviewBatchWorker
-            self._preview_worker = PreviewBatchWorker(self.nuke_exe, self.headless_script)
+            self._preview_worker = PreviewBatchWorker(
+                self.nuke_exe, self.headless_script, interactive_license=self._interactive_license,
+            )
 
     def end_preview_batch(self):
         worker, self._preview_worker = self._preview_worker, None
@@ -1268,7 +1273,8 @@ class PreviewGenerator:
             colourspace=colourspace,
             fps=fps,
             quality=quality,
-            headless_script=str(self.headless_script)
+            headless_script=str(self.headless_script),
+            interactive_license=self._interactive_license,
         )
         
         if timing_script:

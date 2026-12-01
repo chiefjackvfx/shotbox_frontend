@@ -39,7 +39,7 @@ def run_worker(task_factory):
 
 
 class PreviewBatchWorker:
-    def __init__(self, executable, headless_script):
+    def __init__(self, executable, headless_script, *, interactive_license=False):
         self.executable = str(executable)
         self.headless_script = str(headless_script)
         self.process = None
@@ -50,7 +50,10 @@ class PreviewBatchWorker:
         self._request_id = 0
         self.launches = 0
         threads = min(16, max(1, (os.cpu_count() or 8) // 2))
-        self.command = [self.executable, "-m", str(threads), "--topdown", "-t", self.headless_script, "preview_worker"]
+        self.command = [self.executable, "-m", str(threads), "--topdown"]
+        if interactive_license:
+            self.command.append("-i")
+        self.command.extend(["-t", self.headless_script, "preview_worker"])
 
     def _start(self):
         if self.process is not None and self.process.poll() is None:

@@ -417,6 +417,7 @@ class TimelineReviewPage(QWidget):
             self.picture.update()
             self.reference.request()
             return
+        previous_frame = self.frame
         previous = self.edit.at(self.frame)
         self.frame = max(self.edit.start, min(self.edit.end - 1, int(frame)))
         cut = self.edit.at(self.frame)
@@ -432,6 +433,7 @@ class TimelineReviewPage(QWidget):
         self._sync_drawing_context()
         self._request_picture()
         self.reference.request()
+        self.reference.sync_audio(seek=self.frame != previous_frame + 1)
 
     def _request_picture(self):
         cut = self.edit.at(self.frame)
@@ -550,12 +552,14 @@ class TimelineReviewPage(QWidget):
         self.direction = direction
         self.playback_speed = speed
         self._update_play_label()
+        self.reference.sync_audio(seek=True)
         self._timer.start(max(1, round(1000 / (self.edit.fps * speed))))
 
     def _update_play_label(self):
         self.play_button.setText(f"Pause {'→' if self.direction > 0 else '←'} {self.playback_speed}×")
 
     def pause(self):
+        self.reference.pause_audio()
         self.playing = False
         self.playback_speed = 1
         if hasattr(self, "_timer"):
@@ -564,6 +568,7 @@ class TimelineReviewPage(QWidget):
 
     def _tick(self):
         if self._decode_busy or self._requested_key != self._display_key or self.reference.waiting:
+            self.reference.pause_audio()
             return
         cut = self.edit.at(self.frame)
         start, end = (cut.start, cut.end) if self.repeat.isChecked() and cut else (self.edit.start, self.edit.end)

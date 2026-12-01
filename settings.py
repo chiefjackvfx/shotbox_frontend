@@ -110,6 +110,7 @@ DEFAULT_SETTINGS = {
     "preview_quality": "medium",  # low/medium/high
     "preview_output_subdir": "renders/precomp/previews",
     "preview_overwrite": False,
+    "preview_interactive_license": False,
     "nuke_exe_path": "",
     "deadline_client": "",
     "deadline_shared_roots": [],
@@ -587,6 +588,10 @@ class SettingsPage(QWidget):
 
         self.preview_overwrite_check = QCheckBox("Overwrite Existing Previews")
         preview_layout.addRow("", self.preview_overwrite_check)
+
+        self.preview_license_check = QCheckBox("Use interactive Nuke licence for local previews")
+        self.preview_license_check.setToolTip("Uses an interactive seat for the duration of the preview or local batch.")
+        preview_layout.addRow("", self.preview_license_check)
 
         self.nuke_exe_path_edit = QLineEdit()
         self.nuke_exe_path_edit.setPlaceholderText("C:/Program Files/Nuke15.2v2/Nuke15.2.exe")
@@ -1249,6 +1254,7 @@ class SettingsPage(QWidget):
             self._settings.get("preview_output_subdir", "renders/precomp/previews")
         )
         self.preview_overwrite_check.setChecked(self._settings.get("preview_overwrite", False))
+        self.preview_license_check.setChecked(self._settings.get("preview_interactive_license", False))
         self.nuke_exe_path_edit.setText(self._settings.get("nuke_exe_path", ""))
         self.deadline_client_edit.setText(self._settings.get("deadline_client", ""))
         self.deadline_roots_edit.setText("; ".join(self._settings.get("deadline_shared_roots", [])))
@@ -1585,6 +1591,7 @@ class SettingsPage(QWidget):
         self._set_pending_setting("preview_quality", self.preview_quality_combo.currentText(), save=False)
         self._set_pending_setting("preview_output_subdir", self.preview_output_subdir_edit.text().strip(), save=False)
         self._set_pending_setting("preview_overwrite", self.preview_overwrite_check.isChecked(), save=False)
+        self._set_pending_setting("preview_interactive_license", self.preview_license_check.isChecked(), save=False)
         self._set_pending_setting("nuke_exe_path", self.nuke_exe_path_edit.text().strip(), save=False)
         self._set_pending_setting("deadline_client", self.deadline_client_edit.text().strip(), save=False)
         self._set_pending_setting("deadline_shared_roots", [p.strip() for p in self.deadline_roots_edit.text().split(";") if p.strip()], save=False)
@@ -1725,6 +1732,7 @@ class SettingsPage(QWidget):
             self._emit_saved_setting("preview_quality", self.preview_quality_combo.currentText())
             self._emit_saved_setting("preview_output_subdir", self.preview_output_subdir_edit.text().strip())
             self._emit_saved_setting("preview_overwrite", self.preview_overwrite_check.isChecked())
+            self._emit_saved_setting("preview_interactive_license", self.preview_license_check.isChecked())
             self._emit_saved_setting("nuke_exe_path", self.nuke_exe_path_edit.text().strip())
             self._emit_saved_setting("threede_exe_path", self.threede_exe_path_edit.text().strip())
             self._emit_saved_setting("houdini_exe_path", self.houdini_exe_path_edit.text().strip())

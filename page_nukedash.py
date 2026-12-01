@@ -3549,7 +3549,10 @@ class page_nukedash(QMainWindow):
             return
         
         # Create the preview generator and check Nuke availability
-        generator = PreviewGenerator(nuke_path=nuke_exe_path or None)
+        generator = PreviewGenerator(
+            nuke_path=nuke_exe_path or None,
+            interactive_license=settings.get("preview_interactive_license", False),
+        )
         if not generator.nuke_available:
             QMessageBox.warning(
                 self, "Make All Previews",
