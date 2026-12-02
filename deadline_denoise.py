@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 import shutil
+from asset_paths import prepare_project_directory
 from pathlib import Path
 import sys
 
@@ -146,7 +147,7 @@ def run(request_path, notify=emit):
         client.validate_version(match[1], info, options["platforms"])
         if legacy_lock.exists():
             raise RuntimeError(f"An active or unresolved legacy submission exists for this clip. Reconcile its receipt: {legacy_lock.read_text()}")
-        metadata.mkdir(parents=True, exist_ok=True)
+        prepare_project_directory(metadata)
         try:
             with lock.open("x", encoding="utf-8") as stream:
                 stream.write(str(receipt_path))

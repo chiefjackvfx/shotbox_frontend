@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import os
+from asset_paths import prepare_project_directory
 from pathlib import Path
 import re
 import shutil
@@ -85,7 +86,7 @@ def output_directory(media):
         raise ValueError("Unknown denoise output mode.")
     stem = output_stem(media["shot_name"], media.get("plate"))
     parent = Path(media["shot_dir"]).resolve() / "renders/precomp"
-    parent.mkdir(parents=True, exist_ok=True)
+    prepare_project_directory(parent)
     pattern = re.compile(re.escape(stem) + r"_v(\d+)$")
     versions = {int(match[1]): p for p in parent.iterdir() if p.is_dir() and (match := pattern.fullmatch(p.name))}
     version = max(versions, default=0)

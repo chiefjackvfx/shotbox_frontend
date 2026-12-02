@@ -4,8 +4,50 @@ import re
 import platform  # System and platform identification
 import os
 import subprocess
+from asset_paths import project_job_directory, require_job_directory
 import path_mapping
 from PyQt6.QtWidgets import *  # UI widgets (buttons, tables, etc.)
+
+
+def _check_job_paths(paths):
+    checked = set()
+    for path in paths:
+        if path:
+            job = project_job_directory(Path(path_mapping.convert_path(path)))
+            if job is not None and job not in checked:
+                require_job_directory(job)
+                checked.add(job)
+
+
+def job_path_available(owner, path) -> bool:
+    try:
+        _check_job_paths((path,))
+    except OSError as exc:
+        QMessageBox.warning(owner, "Job folder unavailable", str(exc))
+        return False
+    return True
+
+
+def offline_job_message(timelines, matchmove_path=None):
+    def paths():
+        for timeline in timelines:
+            for shot in timeline.get("shots", []):
+                yield shot.get("base_path")
+        yield matchmove_path
+
+    try:
+        _check_job_paths(paths())
+    except OSError as exc:
+        return str(exc)
+    return None
+
+
+def job_paths_available(owner, timelines) -> bool:
+    message = offline_job_message(timelines)
+    if message:
+        QMessageBox.warning(owner, "Job folder unavailable", message)
+        return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -456,6 +498,11 @@ class Folders:
         return path_mapping.convert_path(file_path)
     def openFileLocation(self, file):
         file = self.convert_path(file)
+        if not job_path_available(None, file):
+            return False
+        if not file or not os.path.exists(file):
+            QMessageBox.warning(None, "Open folder", f"This path could not be found.\n\n{file}")
+            return False
         if os.path.isfile(file):
             file = os.path.dirname(file)
             #print(file)
@@ -470,7 +517,12 @@ class Folders:
 
     def open_file(self, path):
         system = platform.system()
-        #path = self.convert_path(path)
+        path = self.convert_path(path)
+        if not job_path_available(None, path):
+            return False
+        if not path or not os.path.exists(path):
+            QMessageBox.warning(None, "Open file", f"This file could not be found.\n\n{path}")
+            return False
         if system == "Darwin":
             subprocess.Popen(["open", path])
         elif system == "Linux":

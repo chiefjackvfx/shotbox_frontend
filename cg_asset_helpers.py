@@ -8,7 +8,7 @@ import shutil
 import subprocess
 
 import app_cache
-from asset_paths import asset_path
+from asset_paths import asset_path, project_job_directory, require_job_directory
 
 
 START_FRAME = 1001
@@ -204,9 +204,12 @@ def publish_scene(prepared: Path, cg_root: Path, name: str) -> Path:
         # Record each directory separately; never remove unowned parents.
         missing = []
         parent = destination
-        while not parent.exists():
+        job = project_job_directory(destination)
+        while parent != job and not parent.exists():
             missing.append(parent)
             parent = parent.parent
+        if job is not None:
+            require_job_directory(job)
         for directory in reversed(missing):
             try:
                 directory.mkdir()

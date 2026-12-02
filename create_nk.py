@@ -22,6 +22,7 @@ import traceback
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
+from asset_paths import prepare_project_directory
 from typing import Callable, Iterable, Optional
 from html import escape
 
@@ -246,7 +247,7 @@ def generate_from_template(
                 error=f"Missing required output path: {field_name}",
             )
 
-    Path(request.script_path).parent.mkdir(parents=True, exist_ok=True)
+    prepare_project_directory(Path(request.script_path).parent)
 
     temp_request_path = None
     output_lines: list[str] = []
@@ -377,7 +378,7 @@ class _TemplateEditor:
         self._update_preview_text()
 
         script_path = _normalize_path(request.script_path)
-        Path(request.script_path).parent.mkdir(parents=True, exist_ok=True)
+        prepare_project_directory(Path(request.script_path).parent)
         self.nuke.scriptSaveAs(script_path, overwrite=1)
         return request.script_path
 

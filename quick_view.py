@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 import weakref
 
+from filesIO import job_path_available
 from thumbnail_updates import upload_thumbnail_image
 
 from PyQt6.QtCore import (
@@ -1346,6 +1347,8 @@ class QuickViewController(QObject):
         return self.open_card(card)
 
     def open_card(self, card) -> bool:
+        if not job_path_available(card, getattr(card, "shot_dir", None)):
+            return False
         media = self._safe_media(card)
         if media is None or not media.is_previewable:
             return False
@@ -1409,6 +1412,8 @@ class QuickViewController(QObject):
         if shot_id in self._thumbnail_uploads:
             return
         shot_dir = card._normalized_shot_dir() if getattr(card, "shot_dir", None) else None
+        if not job_path_available(card, shot_dir):
+            return
         worker = _ThumbnailUploadWorker(api, shot_id, image, shot_dir, source_path)
         worker.signals.finished.connect(self._on_thumbnail_uploaded)
         self._thumbnail_uploads[shot_id] = (worker, weakref.ref(card))

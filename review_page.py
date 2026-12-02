@@ -673,6 +673,8 @@ class VideoViewerWidget(QWidget):
             print("[VideoViewer] No file path provided")
             return
 
+        if not filesIO.job_path_available(self, file_path):
+            return
         if not os.path.exists(file_path):
             error_msg = f"Video file not found: {file_path}"
             print(f"[VideoViewer] {error_msg}")
@@ -1163,6 +1165,8 @@ class VideoViewerWidget(QWidget):
 
     def preload_frames(self):
         """Load the selected range/window without changing the displayed frame."""
+        if not filesIO.job_path_available(self, self.current_video_path):
+            return
         if not self.total_frames or self._cache_reader is None:
             return
         self._cache_plan = self._make_cache_plan(self.current_frame)
@@ -1187,6 +1191,8 @@ class VideoViewerWidget(QWidget):
         self._update_cache_progress()
 
     def _start_cached_playback(self, direction):
+        if not filesIO.job_path_available(self, self.current_video_path):
+            return
         if not self.total_frames:
             return
         self._play_direction = direction
@@ -2746,6 +2752,8 @@ class ReviewPageLogic:
         """Handle preview version selection."""
         if not self.current_shot:
             return
+        if not filesIO.job_path_available(self.widget, self.current_shot.get("base_path")):
+            return
         selection = self.widget.shot_info_header.current_preview_selection()
         if not selection:
             return
@@ -2806,6 +2814,8 @@ class ReviewPageLogic:
 
     def _on_play_media(self):
         if not self.current_shot:
+            return
+        if not filesIO.job_path_available(self.widget, self.current_shot.get("base_path")):
             return
         header = self.widget.shot_info_header
         target_type = header.play_media_target_type()
@@ -2955,6 +2965,8 @@ class ReviewPageLogic:
     def _on_save_thumbnail(self):
         """Handle save as thumbnail button click."""
         if not self.current_shot:
+            return
+        if not filesIO.job_path_available(self.widget, self.current_shot.get("base_path")):
             return
         shot_id = self.current_shot.get("id")
         if not shot_id:

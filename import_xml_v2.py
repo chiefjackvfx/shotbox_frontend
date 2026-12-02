@@ -40,7 +40,7 @@ from timeline_limits import validate_video_track, MAX_VIDEO_LAYERS
 
 import create_nk
 import path_mapping
-from asset_paths import asset_path
+from asset_paths import asset_path, prepare_project_directory
 from shot_thumbnails import write_shot_thumbnail
 from colourspace_defaults import COLOURSPACE_LIST, DEFAULT_COLOURSPACE
 
@@ -499,8 +499,8 @@ class NukeScriptGenerator:
         work_folder = os.path.join(nuke_root, edit_name) if edit_name else nuke_root
         shot_folder = os.path.join(work_folder, shot.name)
 
-        os.makedirs(asset_path(nuke_root, 'job_assets'), exist_ok=True)
-        os.makedirs(work_folder, exist_ok=True)
+        prepare_project_directory(asset_path(nuke_root, 'job_assets'))
+        prepare_project_directory(Path(work_folder))
 
         shot_preexists = os.path.isdir(shot_folder)
         self._ensure_shot_subfolders(shot_folder)
@@ -512,16 +512,16 @@ class NukeScriptGenerator:
 
     def _ensure_shot_subfolders(self, shot_folder: str):
         """Ensure the current shot folder contains the expected structure."""
-        os.makedirs(os.path.join(shot_folder, "plates"), exist_ok=True)
-        os.makedirs(os.path.join(shot_folder, "renders", "comp"), exist_ok=True)
-        os.makedirs(os.path.join(shot_folder, "renders", "precomp"), exist_ok=True)
-        os.makedirs(os.path.join(shot_folder, "scripts"), exist_ok=True)
-        os.makedirs(asset_path(shot_folder, 'shot_assets'), exist_ok=True)
+        prepare_project_directory(Path(shot_folder, "plates"))
+        prepare_project_directory(Path(shot_folder, "renders", "comp"))
+        prepare_project_directory(Path(shot_folder, "renders", "precomp"))
+        prepare_project_directory(Path(shot_folder, "scripts"))
+        prepare_project_directory(asset_path(shot_folder, 'shot_assets'))
 
     def _copy_clips_to_plates(self, shot: ParsedShot, shot_folder: str):
         """Copy each online clip into the local plates folder."""
         plates_folder = os.path.join(shot_folder, "plates")
-        os.makedirs(plates_folder, exist_ok=True)
+        prepare_project_directory(Path(plates_folder))
 
         used_names = set()
         for clip in shot.clips:
@@ -536,7 +536,7 @@ class NukeScriptGenerator:
                 from single_shot_media import exr_source
                 _, frames, _, _ = exr_source(clip.filepath)
                 destination = Path(plates_folder) / f'plate_{clip.track:02d}'
-                destination.mkdir(parents=True, exist_ok=True)
+                prepare_project_directory(destination)
                 for frame in frames:
                     target = destination / frame.name
                     if frame.resolve() != target.resolve():
@@ -788,7 +788,7 @@ class ThumbnailGenerator:
                 raise ValueError('No video frame decoded')
             image = image.scaled(max(1, image.width() // 2), max(1, image.height() // 2),
                                  Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-            Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+            prepare_project_directory(Path(output_path).parent)
             if not image.save(output_path, 'JPEG', 90):
                 raise OSError(f'Could not save thumbnail: {output_path}')
             return output_path
@@ -828,7 +828,7 @@ class ThumbnailGenerator:
                 image = display_image(pixels, thumbnail_display_processor(input_colourspace or 'ACES - ACEScg'))
                 image = image.scaled(640, 360, Qt.AspectRatioMode.KeepAspectRatio,
                                      Qt.TransformationMode.SmoothTransformation)
-                Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+                prepare_project_directory(Path(output_path).parent)
                 if not image.save(output_path, 'JPEG', 90):
                     raise OSError(f'Could not save thumbnail: {output_path}')
                 return output_path
@@ -877,7 +877,7 @@ class ThumbnailGenerator:
             # Ensure output directory exists
             output_dir = os.path.dirname(output_path)
             if output_dir and not os.path.isdir(output_dir):
-                os.makedirs(output_dir, exist_ok=True)
+                prepare_project_directory(Path(output_dir))
             
             # Write with quality setting (like original)
             cv2.imwrite(output_path, thumb, [cv2.IMWRITE_JPEG_QUALITY, 90])
@@ -1779,12 +1779,12 @@ class XMLImportPage(QWidget):
         scripts_directory = os.path.join(shot_folder_path, "scripts")
         assets_directory = asset_path(shot_folder_path, 'shot_assets')
 
-        os.makedirs(job_assets_directory, exist_ok=True)
-        os.makedirs(plates_directory, exist_ok=True)
-        os.makedirs(renders_comp_directory, exist_ok=True)
-        os.makedirs(renders_precomp_directory, exist_ok=True)
-        os.makedirs(scripts_directory, exist_ok=True)
-        os.makedirs(assets_directory, exist_ok=True)
+        prepare_project_directory(Path(job_assets_directory))
+        prepare_project_directory(Path(plates_directory))
+        prepare_project_directory(Path(renders_comp_directory))
+        prepare_project_directory(Path(renders_precomp_directory))
+        prepare_project_directory(Path(scripts_directory))
+        prepare_project_directory(Path(assets_directory))
 
         return shot_folder_path
 

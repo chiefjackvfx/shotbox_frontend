@@ -262,6 +262,50 @@ class NukeDashAssetActionsTests(unittest.TestCase):
                 "false",
             )
 
+    def test_job_assets_warns_when_job_has_moved(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            job = Path(tmpdir) / "PROJECT"
+            shot = job / "VFX" / "Edit_A" / "SHOT010"
+            shot.mkdir(parents=True)
+            harness = AssetsHarness({
+                "id": 1,
+                "timelines": [{"shots": [{"base_path": str(shot)}]}],
+            })
+            job.rename(job.with_name("archived"))
+
+            with patch.object(page_nukedash.QMessageBox, "warning") as warning:
+                harness._on_open_job_assets_clicked()
+
+            warning.assert_called_once()
+            self.assertIn("archived or moved", warning.call_args.args[2])
+            self.assertIn(str(job), warning.call_args.args[2])
+            self.assertFalse(job.exists())
+            self.assertFalse(harness.filesIO.opened_paths)
+
+    def test_offline_load_can_be_ignored_or_retried_after_restore(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir) / "PROJECT"
+            job = {"id": 1, "title": "Demo", "timelines": [
+                {"shots": [{"base_path": str(root / "VFX" / "edit" / "shot")}]}]}
+            harness = AssetsHarness(job)
+            box = page_nukedash.QMessageBox
+            for choice in (box.StandardButton.Ignore, box.StandardButton.Retry):
+                page_nukedash._warn_if_job_offline(harness, job)
+                dialog = next(d for d in harness.findChildren(box) if d.isVisible())
+                self.assertIn("Demo", dialog.text())
+                self.assertIn(str(root), dialog.informativeText())
+                self.assertFalse(root.exists())
+                if choice == box.StandardButton.Retry:
+                    dialog.button(choice).click()
+                    dialog = next(d for d in harness.findChildren(box) if d.isVisible())
+                    self.assertFalse(root.exists())
+                    root.mkdir()
+                dialog.button(choice).click()
+                self.assertFalse(any(d.isVisible() for d in harness.findChildren(box)))
+                self.assertEqual(harness._active_job_id, 1)
+            page_nukedash._warn_if_job_offline(harness, job)
+            self.assertFalse(any(d.isVisible() for d in harness.findChildren(box)))
+
     def test_open_handlers_create_and_open_asset_directories(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             base_root = Path(temp_dir) / "PROJECT" / "VFX"

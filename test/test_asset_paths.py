@@ -86,3 +86,30 @@ def test_import_reuses_title_case_assets_without_creating_duplicate_folders(tmp_
         assert (root / legacy / 'artist_asset.txt').read_text() == 'keep me'
         if (root / canonical).exists():
             assert (root / canonical).samefile(root / legacy)  # Case-insensitive filesystems.
+
+
+def test_mapped_job_without_vfx_folder_stays_missing(tmp_path, monkeypatch):
+    import asset_paths
+    from path_mapping import PathMapping
+    aliases = (str(tmp_path),)
+    monkeypatch.setattr(asset_paths, "PATH_MAPPINGS", (PathMapping(aliases, aliases, aliases),))
+    job = tmp_path / "PROJECT"
+    output = job / "editorial" / "thumbnails"
+    with pytest.raises(FileNotFoundError, match="archived or moved"):
+        asset_paths.prepare_project_directory(output)
+    assert not job.exists()
+    job.mkdir()
+    asset_paths.prepare_project_directory(output)
+    assert output.is_dir()
+
+
+def test_thumbnail_write_after_archive_leaves_tree_missing(tmp_path):
+    from shot_thumbnails import write_shot_thumbnail
+
+    job = tmp_path / "Job"
+    shot = job / "VFX" / "Shot010"
+    shot.mkdir(parents=True)
+    job.rename(tmp_path / "Archive")
+    with pytest.raises(FileNotFoundError, match="archived or moved"):
+        write_shot_thumbnail(shot, ".png", lambda path: pytest.fail("unexpected write"))
+    assert not job.exists()

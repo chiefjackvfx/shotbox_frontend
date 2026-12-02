@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import (
     QDialog,
 )
 
+from filesIO import job_path_available
 import http_help
 from input_behaviour import install_input_wheel_guard
 from image_loader import ImageLoader
@@ -547,6 +548,9 @@ class TimelineReviewPage(QWidget):
             self.status.setText("Save or clear the drawing before resuming playback.")
             return
         if not self.edit.cuts:
+            return
+        cut = self.edit.at(self.frame)
+        if cut and not job_path_available(self, cut.shot.get("base_path")):
             return
         self.playing = True
         self.direction = direction

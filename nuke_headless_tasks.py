@@ -42,6 +42,7 @@ import platform
 import re
 import tempfile
 from contextlib import contextmanager
+from asset_paths import prepare_project_directory
 from pathlib import Path
 from datetime import datetime
 from typing import Optional, Callable, Tuple, List
@@ -511,7 +512,7 @@ def build_preview_output_path(
         Tuple of (output_path, version_number, file_exists)
     """
     previews_dir = Path(shot_dir) / preview_subdir
-    previews_dir.mkdir(parents=True, exist_ok=True)
+    prepare_project_directory(previews_dir)
     
     if version is not None:
         # Use explicit version
@@ -956,7 +957,7 @@ def build_precomp_exr_output_path(
     """
     output_base_name = _source_output_base_name(shot_name, plate_name)
     precomp_dir = Path(shot_dir) / precomp_subdir / f"{output_base_name}_v{version:02d}"
-    precomp_dir.mkdir(parents=True, exist_ok=True)
+    prepare_project_directory(precomp_dir)
     sequence_path = precomp_dir / f"{output_base_name}_v{version:02d}_####.exr"
     file_exists = any(precomp_dir.glob("*.exr"))
     return sequence_path, precomp_dir, file_exists
@@ -1633,10 +1634,7 @@ class MakePreviewTask:
         print(f"Output dir: {output_dir}")
         print(f"Output dir exists: {os.path.isdir(output_dir)}")
         print(f"Preview template: {template_path}")
-        try:
-            os.makedirs(output_dir, exist_ok=True)
-        except Exception as e:
-            print(f"ERROR: Could not create output dir: {e}")
+        prepare_project_directory(Path(output_dir))
         if not template_path.exists():
             raise RuntimeError(f"Preview template not found: {template_path}")
         if not preview_input_exists(input_path):
@@ -1693,10 +1691,7 @@ class MakePrecompExrTask:
         print(f"Input exists: {os.path.exists(input_path)}")
         print(f"Output dir: {output_dir}")
         print(f"Output dir exists: {os.path.isdir(output_dir)}")
-        try:
-            os.makedirs(output_dir, exist_ok=True)
-        except Exception as e:
-            print(f"ERROR: Could not create output dir: {e}")
+        prepare_project_directory(Path(output_dir))
 
         nuke.scriptClear()
 

@@ -35,7 +35,7 @@ from PyQt6.QtWidgets import (
 import widgets
 import http_help
 import filesIO
-from asset_paths import asset_path
+from asset_paths import ASSET_ROOT_DIRECTORY_NAMES, asset_path, prepare_project_directory
 from nuke_lock_worker import NukeLockWorker
 import project_load_profiler
 import nukedash_excel_export
@@ -50,7 +50,6 @@ from flow_layout import FlowLayout
 
 # Get the directory where this script is located (for cross-platform path handling)
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-ASSET_ROOT_DIRECTORY_NAMES = {"vfx", "nuke"}
 
 
 def _dashboard_asset_path(parent, directory, *relative_parts) -> Path | None:
@@ -59,6 +58,28 @@ def _dashboard_asset_path(parent, directory, *relative_parts) -> Path | None:
         return asset_path(parent, directory, *relative_parts)
     except OSError:
         return None
+
+
+def _warn_if_job_offline(page, job):
+    """Only prompt on project load. Background refreshes stay quiet."""
+    message = filesIO.offline_job_message(job.get("timelines", []), job.get("matchmove_path"))
+    if not message:
+        return
+    title = job.get("title") or "This project"
+    dialog = QMessageBox(QMessageBox.Icon.Warning, "Project offline",
+                         f"{title} seems to have left the building.", parent=page)
+    dialog.setTextFormat(Qt.TextFormat.PlainText)
+    dialog.setInformativeText(f"{message}\n\nChoose Ignore to browse the saved project details.")
+    dialog.setStandardButtons(QMessageBox.StandardButton.Retry | QMessageBox.StandardButton.Ignore)
+    dialog.setDefaultButton(QMessageBox.StandardButton.Ignore)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+
+    def finished(result):
+        if result == QMessageBox.StandardButton.Retry and page._active_job_id == job.get("id"):
+            _warn_if_job_offline(page, job)
+
+    dialog.finished.connect(finished)
+    dialog.open()
 
 
 def _single_shot(owner, delay: int, callback) -> None:
@@ -1728,6 +1749,8 @@ class page_nukedash(QMainWindow):
             layout.invalidate()
 
     def _on_open_job_matchmove_clicked(self, button=None) -> None:
+        if not filesIO.job_path_available(self, self._first_shot_dir_for_job(self._active_job_data())):
+            return
         button = button or self.btn_open_job_matchmove
         key = button.property("project_key")
         self._refresh_job_matchmove_state()
@@ -1754,6 +1777,8 @@ class page_nukedash(QMainWindow):
             menu.deleteLater()
 
     def _open_job_matchmove_folder(self, folder: str) -> None:
+        if not filesIO.job_path_available(self, self._first_shot_dir_for_job(self._active_job_data())):
+            return
         try:
             root = self._resolved_job_matchmove_dir()
             if root is None:
@@ -1929,6 +1954,8 @@ class page_nukedash(QMainWindow):
                 widget._last_timeline = merged
 
     def _open_timeline_matchmove_project(self, project_path: str) -> None:
+        if not filesIO.job_path_available(self, project_path):
+            return
         try:
             widgets.open_3de_project(project_path)
         except Exception as exc:
@@ -2053,6 +2080,8 @@ class page_nukedash(QMainWindow):
         if not isinstance(job_data, dict):
             return
 
+        if not filesIO.job_paths_available(self, job_data.get("timelines", [])):
+            return
         job_id = job_data.get("id")
         try:
             job_id_int = int(job_id)
@@ -2100,9 +2129,9 @@ class page_nukedash(QMainWindow):
         log_lines: list[str] = []
         result = None
         try:
-            Path(request.matchmove_dir).mkdir(parents=True, exist_ok=True)
-            Path(request.project_dir).mkdir(parents=True, exist_ok=True)
-            Path(request.export_dir).mkdir(parents=True, exist_ok=True)
+            prepare_project_directory(Path(request.matchmove_dir))
+            prepare_project_directory(Path(request.project_dir))
+            prepare_project_directory(Path(request.export_dir))
             result = widgets.run_headless_3de(request, log_lines.append)
         except Exception as exc:
             detail = str(exc)
@@ -2220,7 +2249,7 @@ class page_nukedash(QMainWindow):
             )
             return
         try:
-            folder_path.mkdir(parents=True, exist_ok=True)
+            prepare_project_directory(folder_path, folder_path.parent)
         except OSError as exc:
             QMessageBox.warning(
                 self,
@@ -2238,6 +2267,8 @@ class page_nukedash(QMainWindow):
             )
 
     def _on_open_timeline_assets_clicked(self) -> None:
+        if not filesIO.job_path_available(self, self._first_shot_dir_for_timeline(self._active_timeline_data())):
+            return
         directory = self._legacy_timeline_assets_dir()
         if directory is None:
             QMessageBox.information(self, "Timeline Assets", "The legacy timeline assets folder is unavailable.")
@@ -2245,8 +2276,8 @@ class page_nukedash(QMainWindow):
         self._open_assets_directory(directory, "Timeline Assets")
 
     def _on_open_job_assets_clicked(self) -> None:
-        directory = self._resolve_job_assets_dir() or self._resolved_job_matchmove_dir()
-        self._open_assets_directory(directory, "Job Assets")
+        directory = self._resolve_job_assets_dir()
+        self._open_assets_directory(directory or self._resolved_job_matchmove_dir(), "Job Assets")
 
     def _iter_shot_cards(self):
         tabs = self.timelines_tabs
@@ -2439,12 +2470,12 @@ class page_nukedash(QMainWindow):
             import logging
             logging.getLogger(__name__).warning("Nuke time context handoff unavailable")
         try:
-            pending["files_io"].open_file(request["script_path"])
+            launched = pending["files_io"].open_file(request["script_path"])
         except Exception as exc:
             self.lock_launch_finished.emit(shot_id, False)
             QMessageBox.warning(self, "Open Nuke", f"Failed to launch Nuke.\n\n{exc}")
         else:
-            self.lock_launch_finished.emit(shot_id, True)
+            self.lock_launch_finished.emit(shot_id, launched is not False)
 
     def _ensure_denoise_controller(self):
         if getattr(self, "_denoise_controller", None) is None:
@@ -2471,6 +2502,8 @@ class page_nukedash(QMainWindow):
             QMessageBox.information(self, "Denoise", "Select an original clip to denoise.")
             return
         job = {"timelines": [{"shots": [dict(shot_card.data or {})]}]}
+        if not filesIO.job_paths_available(self, job["timelines"]):
+            return
         tasks, skipped = self._collect_denoise_tasks(job, filesIO.Folders(), source_path=clip_path)
         self._start_template_denoise(tasks, skipped)
 
@@ -2516,6 +2549,8 @@ class page_nukedash(QMainWindow):
         timeline = self._active_timeline_data()
         if not timeline:
             QMessageBox.information(self, "Denoise", "No timeline selected.")
+            return
+        if not filesIO.job_paths_available(self, [timeline]):
             return
         tasks, skipped = self._collect_denoise_tasks({"timelines": [timeline]}, filesIO.Folders())
         self._start_template_denoise(tasks, skipped, timeline_name=timeline.get("title") or "Untitled timeline")
@@ -3436,6 +3471,8 @@ class page_nukedash(QMainWindow):
         if not job:
             QMessageBox.information(self, "Update Thumbnails", "No job selected.")
             return
+        if not filesIO.job_paths_available(self, job.get("timelines", [])):
+            return
         try:
             import av
         except ImportError:
@@ -3548,6 +3585,8 @@ class page_nukedash(QMainWindow):
             QMessageBox.warning(self, "Make All Previews", "Job data not found.")
             return
         
+        if not filesIO.job_paths_available(self, active_job.get("timelines", [])):
+            return
         # Create the preview generator and check Nuke availability
         generator = PreviewGenerator(
             nuke_path=nuke_exe_path or None,
@@ -4440,6 +4479,7 @@ class page_nukedash(QMainWindow):
             _single_shot(self, 100, lambda: self._on_data(pending))
         if hasattr(self, "_pending_job_data") and self._pending_job_data:
             self.active_job_changed.emit(self._pending_job_data)
+            _warn_if_job_offline(self, self._pending_job_data)
     
     def _restore_session_state(self, restore_data: dict):
         """Restore timeline tab and scroll position from saved session."""

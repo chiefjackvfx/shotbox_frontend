@@ -234,6 +234,42 @@ class ShotCardMatchmoveTests(unittest.TestCase):
             self.assertEqual(fake_folders.opened_locations[-1], shot_root / "shot_assets")
             self.assertTrue((shot_root / "shot_assets").is_dir())
 
+    def test_assets_click_warns_when_job_has_moved(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            job = Path(tmpdir) / "PROJECT"
+            shot = job / "Nuke" / "sho010"
+            shot.mkdir(parents=True)
+            card, folders = self._make_card(str(shot))
+            job.rename(job.with_name("archived"))
+
+            with mock.patch.object(widgets.QMessageBox, "warning") as warning:
+                card.btn_open_assets.click()
+
+            warning.assert_called_once()
+            self.assertIn("archived or moved", warning.call_args.args[2])
+            self.assertIn(str(job), warning.call_args.args[2])
+            self.assertFalse(job.exists())
+            self.assertFalse(folders.opened_locations)
+
+    def test_offline_shot_stops_precomp_nuke_and_resolve(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            job = Path(tmpdir) / "PROJECT"
+            shot = job / "VFX" / "edit" / "sho010"
+            shot.mkdir(parents=True)
+            card, folders = self._make_card(str(shot))
+            job.rename(job.with_name("archive"))
+            with mock.patch.object(widgets.QMessageBox, "warning") as warning, \
+                    mock.patch.object(folders, "open_file") as launch:
+                card.btn_open_precomp.click()
+                card._on_open_nuke_clicked(shot / "scripts" / "comp.nk")
+                card._on_push_to_dvr_clicked()
+            self.assertEqual(warning.call_count, 3)
+            self.assertTrue(all(str(job) in call.args[2] for call in warning.call_args_list))
+            launch.assert_not_called()
+            self.assertFalse(folders.pushed_to_dvr)
+            self.assertFalse(folders.opened_locations)
+            self.assertFalse(job.exists())
+
     def test_assets_control_opens_folder_with_delayed_popup(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             shot_root = Path(tmpdir) / "VFX" / "timeline_A" / "sho010"

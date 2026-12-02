@@ -7,6 +7,7 @@ from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QFrame, QMenu, QMessageBox, QSizePolicy, QToolButton
 
+from filesIO import job_path_available
 import cg_asset_helpers as helpers
 from settings import get_settings_manager
 from flow_layout import FlowLayout
@@ -83,6 +84,8 @@ def refresh_buttons(page, *, loading=False):
 
 
 def open_project(page, button):
+    if not job_path_available(page, button.property("project_path")):
+        return
     previous = Path(button.property("project_path"))
     try:
         cg_root = job_cg_root(page)
@@ -108,6 +111,8 @@ def show_context_menu(page, button, pos):
 
 
 def open_folder(page, folder):
+    if not job_path_available(page, folder):
+        return
     try:
         if not folder.is_dir():
             raise FileNotFoundError(f"This asset folder is unavailable:\n{folder}")
@@ -132,6 +137,8 @@ def create_for_job(page):
     assets = page._resolve_job_assets_dir()
     if assets is None:
         QMessageBox.warning(page, "Create CG Asset", "No job assets folder could be resolved.")
+        return
+    if not job_path_available(page, assets):
         return
     try:
         sources = helpers.discover_camera_exports(
@@ -221,6 +228,8 @@ def refresh_shot_buttons(card):
 
 
 def open_shot_project(card, button):
+    if not job_path_available(card, button.property("project_path")):
+        return
     previous = Path(button.property("project_path"))
     try:
         cg_root = shot_cg_root(card)
@@ -237,6 +246,8 @@ def open_shot_project(card, button):
 
 def create_for_shot(card):
     from cg_asset_dialog import show_create_dialog
+    if not job_path_available(card, card._normalized_shot_dir()):
+        return
     try:
         cg_root = shot_cg_root(card)
         if cg_root is None:

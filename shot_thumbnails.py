@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from asset_paths import asset_path
+from asset_paths import asset_path, prepare_project_directory
 
 
 def _versions(directory, shot_name):
@@ -46,7 +46,7 @@ def write_shot_thumbnail(shot_dir, suffix, write, *, source_path=None):
     """Publish a complete image, reserving each version across image formats."""
     root = Path(shot_dir)
     directory = asset_path(root, "shot_assets", "thumbnails")
-    directory.mkdir(parents=True, exist_ok=True)
+    prepare_project_directory(directory)
     source_version = _source_version(source_path, root)
     versions = [(v, r) for folder in (root, directory) for v, r, _ in _versions(folder, root.name)]
     if source_version is None:

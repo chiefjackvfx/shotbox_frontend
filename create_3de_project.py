@@ -41,6 +41,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from asset_paths import prepare_project_directory
 import matchmove_helpers as shared_matchmove
 
 
@@ -711,7 +712,8 @@ def main():
         tde4.deleteLens(lens)
         removed_lenses += 1
 
-    os.makedirs(CONFIG["project_dir"], exist_ok=True)
+    if not os.path.isdir(CONFIG["project_dir"]):
+        raise FileNotFoundError("The prepared 3DE project directory is unavailable: " + CONFIG["project_dir"])
 
     tde4.setProjectNotes(CONFIG["project_notes"])
     created_cameras = []
@@ -1530,8 +1532,8 @@ class Create3DEProjectWindow(QWidget):
                     f"pixel aspect {clip.sequence_info.header_pixel_aspect:g}"
                 )
 
-            Path(request.project_dir).mkdir(parents=True, exist_ok=True)
-            Path(request.export_dir).mkdir(parents=True, exist_ok=True)
+            prepare_project_directory(Path(request.project_dir))
+            prepare_project_directory(Path(request.export_dir))
             headless_result = shared_matchmove.run_headless_3de(request, self.log_message)
             self.log_message(f"Saved 3DE project: {request.project_path}")
 

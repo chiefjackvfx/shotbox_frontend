@@ -47,7 +47,7 @@ except ImportError:
 import http_help
 import filesIO
 import project_load_profiler
-from asset_paths import asset_path
+from asset_paths import asset_path, prepare_project_directory
 from nuke_lock_utils import parse_lock_info
 from task_create_dialog import TaskCreateDialog
 from image_loader import ImageLoader
@@ -1389,7 +1389,7 @@ class ShotCard(QWidget):
         )
         self.btn_open_precomp.setMenu(self._precomp_menu)
         self.btn_open_precomp.setPopupMode(QToolButton.ToolButtonPopupMode.DelayedPopup)
-        self.btn_open_precomp.clicked.connect(lambda: self.filesIO.openFileLocation(Path(self.shot_dir) / "renders" / "precomp" ))
+        self.btn_open_precomp.clicked.connect(self._open_precomp_folder)
         self.btn_open_precomp.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.btn_open_precomp.customContextMenuRequested.connect(self._on_precomp_context_menu)
 
@@ -1538,8 +1538,6 @@ class ShotCard(QWidget):
 
     def _open_current_nuke_file(self, checked: bool = False):
         file_path = self.btn_open_nuke.property("file_path")
-        if not file_path:
-            return
         self._on_open_nuke_clicked(file_path)
     
     def _apply_colour_code(self, colour_code):
@@ -1598,6 +1596,16 @@ class ShotCard(QWidget):
     def _shot_assets_dir(self) -> Path:
         return Path(build_shot_assets_directory(self._normalized_shot_dir()))
 
+    def _open_precomp_folder(self):
+        if not self.shot_dir:
+            QMessageBox.warning(self, "Open Precomp", "This shot has no server folder configured.")
+            return
+        self._open_shot_location(Path(self._normalized_shot_dir()) / "renders" / "precomp")
+
+    def _open_shot_location(self, path):
+        if filesIO.job_path_available(self, self.shot_dir):
+            self.filesIO.openFileLocation(path)
+
     def _on_precomp_context_menu(self, pos) -> None:
         menu = QMenu(self)
         try:
@@ -1629,7 +1637,7 @@ class ShotCard(QWidget):
             folder_menu = menu.addMenu(folder.name)
             open_folder = folder_menu.addAction("Open Folder")
             open_folder.triggered.connect(
-                lambda checked=False, path=folder: self.filesIO.openFileLocation(path)
+                lambda checked=False, path=folder: self._open_shot_location(path)
             )
             copy_path = folder_menu.addAction("Copy Path")
             copy_path.triggered.connect(
@@ -1651,6 +1659,8 @@ class ShotCard(QWidget):
             empty_action.setEnabled(False)
 
     def _open_roto(self, source_frame: str) -> None:
+        if not filesIO.job_path_available(self, self.shot_dir):
+            return
         host = self.window()
         toolbox = getattr(host, "page_toolbox", None)
         if toolbox is not None:
@@ -1676,9 +1686,12 @@ class ShotCard(QWidget):
         return self._default_matchmove_dir()
 
     def _open_shot_assets(self) -> None:
+        if not self._normalized_shot_dir():
+            QMessageBox.warning(self, "Open Shot Assets", "This shot has no server folder configured.")
+            return
         try:
             assets_dir = self._shot_assets_dir()
-            assets_dir.mkdir(parents=True, exist_ok=True)
+            prepare_project_directory(assets_dir, assets_dir.parent)
             self.filesIO.openFileLocation(assets_dir)
         except OSError as exc:
             QMessageBox.warning(self, "Open Shot Assets", str(exc))
@@ -1720,6 +1733,8 @@ class ShotCard(QWidget):
         menu.exec(self.btn_open_matchmove.mapToGlobal(pos))
 
     def _open_matchmove_folder(self, folder: str = "work") -> None:
+        if not filesIO.job_path_available(self, self.shot_dir):
+            return
         try:
             helpers = _load_matchmove_helpers()
             builders = {"work": helpers.build_work_directory, "export": helpers.build_export_directory}
@@ -1731,6 +1746,8 @@ class ShotCard(QWidget):
             QMessageBox.warning(self, "Open Matchmove Folder", f"Could not open the {folder} folder.\n\n{exc}")
 
     def _on_open_matchmove_clicked(self) -> None:
+        if not filesIO.job_path_available(self, self.shot_dir):
+            return
         try:
             projects = list_matchmove_projects(self._resolved_matchmove_dir())
             self._set_matchmove_project_state(projects)
@@ -1851,6 +1868,8 @@ class ShotCard(QWidget):
             menu.deleteLater()
 
     def _open_matchmove_project(self, project_path: str) -> None:
+        if not filesIO.job_path_available(self, self.shot_dir):
+            return
         try:
             if not Path(project_path).is_file():
                 self._refresh_matchmove_state()
@@ -1864,6 +1883,8 @@ class ShotCard(QWidget):
             )
 
     def _create_matchmove_project(self, sequence_info) -> None:
+        if not filesIO.job_path_available(self, self.shot_dir):
+            return
         try:
             helpers = _load_matchmove_helpers()
         except Exception as exc:
@@ -1878,9 +1899,12 @@ class ShotCard(QWidget):
         matchmove_dir = self._resolved_matchmove_dir()
         project_dir, export_dir, project_path, version = resolve_project_path(matchmove_dir, shot_name)
 
-        os.makedirs(matchmove_dir, exist_ok=True)
-        os.makedirs(project_dir, exist_ok=True)
-        os.makedirs(export_dir, exist_ok=True)
+        try:
+            for directory in (matchmove_dir, project_dir, export_dir):
+                prepare_project_directory(Path(directory))
+        except OSError as exc:
+            QMessageBox.warning(self, "Create Matchmove", str(exc))
+            return
 
         used_camera_names: set[str] = set()
         camera_name = helpers.build_unique_camera_name(
@@ -2733,7 +2757,7 @@ class ShotCard(QWidget):
 
         open_location = menu.addAction("Open in Files")
         open_location.triggered.connect(
-            lambda checked=False, path=clip_path: self.filesIO.openFileLocation(path)
+            lambda checked=False, path=clip_path: self._open_shot_location(path)
         )
 
         copy_path = menu.addAction("Copy Path")
@@ -2866,6 +2890,8 @@ class ShotCard(QWidget):
     
     def _on_open_nuke_clicked(self, nk_path):
         """Open the shot .nk file directly or delegate to lock-aware handler."""
+        if not filesIO.job_path_available(self, self.shot_dir):
+            return
         if not nk_path:
             return
 
@@ -3498,6 +3524,8 @@ class ShotCard(QWidget):
         plate_name: str | None = None,
     ):
         """Generate a preview video from the original clip using Nuke headless (always v001)."""
+        if not filesIO.job_path_available(self, self.shot_dir):
+            return
         self._make_preview_from_source(
             source_type="original_clip",
             clip_path=clip_path,
@@ -3511,6 +3539,8 @@ class ShotCard(QWidget):
         plate_name: str | None = None,
     ):
         """Generate a precomp EXR sequence from the original clip (v01, ACEScg)."""
+        if not filesIO.job_path_available(self, self.shot_dir):
+            return
         self._make_precomp_exr_from_original(
             clip_path=clip_path,
             plate_name=plate_name,
@@ -3518,6 +3548,8 @@ class ShotCard(QWidget):
     
     def _on_make_preview_from_render_clicked(self):
         """Generate a preview video from the latest render using Nuke headless (matches render version)."""
+        if not filesIO.job_path_available(self, self.shot_dir):
+            return
         self._make_preview_from_source(source_type="render")
 
     def _resolve_preview_project_name(self) -> str:
@@ -3896,6 +3928,8 @@ class ShotCard(QWidget):
 
     def _on_push_to_dvr_clicked(self):
         """Push latest render to DaVinci Resolve and update last_conform field."""
+        if not filesIO.job_path_available(self, self.shot_dir):
+            return
         # Get the current render path from button property
         render_path = self.btn_latest_render.property("file_path")
         render_type = self.btn_latest_render.property("render_type")

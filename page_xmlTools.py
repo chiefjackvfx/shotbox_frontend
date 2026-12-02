@@ -167,15 +167,8 @@ class UIToolsMixin:
 
     def openFileLocation(self, file):
         """Open file location in system file browser."""
-        if os.path.isfile(file):
-            file = os.path.dirname(file)
-        
-        if platform.system() == "Windows":
-            os.startfile(file)
-        elif platform.system() == "Darwin":
-            subprocess.call(["open", file])
-        else:
-            subprocess.call(["xdg-open", file])
+        from filesIO import Folders
+        return Folders().openFileLocation(file)
 
     def clearlayout(self, layout):
         """Clear all widgets from a layout."""

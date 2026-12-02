@@ -685,7 +685,8 @@ def main():
         tde4.deleteLens(lens)
         removed_lenses += 1
 
-    os.makedirs(CONFIG["project_dir"], exist_ok=True)
+    if not os.path.isdir(CONFIG["project_dir"]):
+        raise FileNotFoundError("The prepared 3DE project directory is unavailable: " + CONFIG["project_dir"])
 
     tde4.setProjectNotes(CONFIG["project_notes"])
     created_cameras = []
