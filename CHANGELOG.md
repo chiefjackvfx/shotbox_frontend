@@ -6,15 +6,23 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
-- [2026-12-01 02:54:55 PM +00:00] Added Auto Find for Windows preview executables.
-
 ### Changed
-
-- [2026-12-01 03:14:19 PM +00:00] Default reference opacity to 0% and volume to 100%.
 
 ### Fixed
 
-- [2026-12-02 12:21:34 PM +00:00] Preserve live $HIPNAME expressions during Houdini incremental saves.
+## 6.2.5 - 2026-12-02
+
+### Added
+
+- Added Auto Find for Windows preview executables.
+
+### Changed
+
+- Default reference opacity to 0% and volume to 100%.
+
+### Fixed
+
+- Preserve live $HIPNAME expressions during Houdini incremental saves.
 
 ## 6.2.4 - 2026-12-01
 
