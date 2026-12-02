@@ -6,7 +6,13 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
+- [2026-12-02 12:41:27 PM +00:00] Prompt to update outdated plugins when ShotBox starts.
+
 ### Changed
+
+- [2026-12-02 04:24:35 PM +00:00] Match thumbnail versions to source media and retain repeat captures.
+
+- [2026-12-02 04:20:10 PM +00:00] Store versioned thumbnails in each shot’s shot_assets/thumbnails folder.
 
 ### Fixed
 

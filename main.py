@@ -35,6 +35,7 @@ from artist_picker import ProfileIris, motion_enabled
 from input_behaviour import install_input_wheel_guard
 
 import app_update
+import plugins_install
 from app_version import APP_VERSION
 from themes import apply_theme, create_theme_header, set_widget_style
 from workday_countdown import WorkdayCountdown
@@ -1105,13 +1106,42 @@ class MainWindow(QMainWindow):
             self.tabs.setCurrentWidget(self.page_settings)
             QTimer.singleShot(0, self.page_settings.focus_update_section)
     
+    def _check_startup_updates(self):
+        updates = plugins_install.pending_plugin_updates(
+            self._settings_manager.get("threede_exe_path", ""),
+            self._settings_manager.get("houdini_user_pref_dir", ""),
+        )
+        if updates:
+            buttons = QMessageBox.StandardButton
+            answer = QMessageBox.question(
+                self, "ShotBox plugin updates",
+                "Update these plugins to the versions bundled with ShotBox?\n\n"
+                + "\n".join(updates),
+                buttons.Yes | buttons.No, buttons.No,
+            )
+            if answer == buttons.Yes:
+                failures = []
+                for name, install in updates.items():
+                    try:
+                        result = install()
+                        failures.extend(f"{name} — {path}: {error}"
+                                        for path, error in result.failures.items())
+                    except Exception as exc:
+                        failures.append(f"{name}: {exc}")
+                if failures:
+                    QMessageBox.warning(self, "Plugin update issues", "\n".join(failures))
+                else:
+                    QMessageBox.information(self, "Plugins updated",
+                                            "Restart any affected applications to load the updates.")
+        self._start_automatic_update_check()
+
     def showEvent(self, event):
         """Show loading dialog when main window appears."""
         super().showEvent(event)
         # Only show on first appearance
         if not self._shown_once:
             self._shown_once = True
-            QTimer.singleShot(250, self._start_automatic_update_check)
+            QTimer.singleShot(250, self._check_startup_updates)
             # Show the loading dialog centered on the main window after it's visible
             show_loading = (not hasattr(self._settings_manager, "artist")
                             and self._settings_manager.get("show_startup_loading_dialog", True))

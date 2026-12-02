@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import os
 import json
 from pathlib import Path
@@ -38,6 +39,52 @@ class ThumbnailUpdateTests(unittest.TestCase):
                     output.mux(packet)
             for packet in stream.encode():
                 output.mux(packet)
+
+    def test_concurrent_saves_continue_legacy_versions_across_formats(self):
+        from shot_thumbnails import latest_shot_thumbnail, write_shot_thumbnail
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "sh010"
+            (root / "Shot_Assets").mkdir(parents=True)
+            legacy = root / "sh010_thumb_v09.jpeg"
+            legacy.write_bytes(b"old")
+            def save(index):
+                suffix = ".jpeg" if index % 2 else ".png"
+                return Path(write_shot_thumbnail(
+                    root, suffix, lambda path: Path(path).write_bytes(bytes([index]))))
+            with ThreadPoolExecutor(max_workers=5) as pool:
+                files = list(pool.map(save, range(10)))
+            self.assertEqual({path.stem for path in files},
+                             {f"sh010_thumb_v{v:03d}" for v in range(10, 20)})
+            for index, path in enumerate(files):
+                self.assertEqual(path.parent, root / "Shot_Assets" / "thumbnails")
+                self.assertEqual(path.read_bytes(), bytes([index]))
+            self.assertIsNone(write_shot_thumbnail(root, ".png", lambda path: False))
+            self.assertIn(latest_shot_thumbnail(root), files)
+            self.assertEqual(legacy.read_bytes(), b"old")
+
+    def test_repeat_captures_follow_selected_source_and_preserve_each_revision(self):
+        from shot_thumbnails import latest_shot_thumbnail, write_shot_thumbnail
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "sh010"
+            scripts = root / "scripts"
+            scripts.mkdir(parents=True)
+            thumbs = root / "shot_assets" / "thumbnails"
+            thumbs.mkdir(parents=True)
+            (thumbs / "sh010_thumb_v090.jpeg").touch()
+            (scripts / "sh010_v7.nk").touch()
+            def capture(index, source="renders/comp/sh010_v003.mov"):
+                return Path(write_shot_thumbnail(
+                    root, ".png", lambda path: Path(path).write_bytes(bytes([index])), source_path=root / source))
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                files = list(pool.map(capture, range(4)))
+            self.assertEqual({p.stem for p in files}, {"sh010_thumb_v003",
+                             *(f"sh010_thumb_v003_r{i:03d}" for i in range(2, 5))})
+            self.assertIn(latest_shot_thumbnail(root), files)
+            (scripts / "sh010_v12.nk").touch()
+            self.assertEqual(capture(5, "renders/comp/sh010_v002/beauty.1001.exr").stem, "sh010_thumb_v002")
+            self.assertEqual(latest_shot_thumbnail(root).stem, "sh010_thumb_v002")
 
     def test_decodes_middle_frame_instead_of_first_frame(self):
         with tempfile.TemporaryDirectory() as directory:

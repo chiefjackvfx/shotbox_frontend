@@ -379,7 +379,7 @@ class QuickViewPopup(QWidget):
 
     dismissed = pyqtSignal()
     navigation_requested = pyqtSignal(int)
-    thumbnail_update_requested = pyqtSignal(QImage)
+    thumbnail_update_requested = pyqtSignal(QImage, str)
     MIN_SCREEN_PERCENTAGE = 25
     MAX_SCREEN_PERCENTAGE = 100
 
@@ -633,7 +633,8 @@ class QuickViewPopup(QWidget):
         if image.isNull():
             self.thumbnail_status_label.setText("No frame available. Seek and try again.")
             return
-        self.thumbnail_update_requested.emit(image.copy())
+        source_path = self.player.source().toLocalFile() if self.player else ""
+        self.thumbnail_update_requested.emit(image.copy(), source_path)
 
     def apply_updated_thumbnail(self, image: QImage, filename: str) -> None:
         """Refresh the original still without interrupting the current preview."""
@@ -1260,18 +1261,20 @@ class _ThumbnailUploadSignals(QObject):
 
 
 class _ThumbnailUploadWorker(QRunnable):
-    def __init__(self, api, shot_id: int, image: QImage):
+    def __init__(self, api, shot_id: int, image: QImage, shot_dir, source_path):
         super().__init__()
         self.api = api
         self.shot_id = shot_id
         self.image = image.copy()
+        self.shot_dir = shot_dir
+        self.source_path = source_path
         self.signals = _ThumbnailUploadSignals()
 
     def run(self) -> None:
         updated = None
         error = ""
         try:
-            updated = upload_thumbnail_image(self.api, self.shot_id, self.image)
+            updated = upload_thumbnail_image(self.api, self.shot_id, self.image, self.shot_dir, self.source_path)
         except Exception as exc:
             error = str(exc) or type(exc).__name__
         self.signals.finished.emit(self.shot_id, updated, error)
@@ -1393,8 +1396,8 @@ class QuickViewController(QObject):
             self._popup.thumbnail_update_requested.connect(self._upload_thumbnail)
         return self._popup
 
-    @pyqtSlot(QImage)
-    def _upload_thumbnail(self, image: QImage) -> None:
+    @pyqtSlot(QImage, str)
+    def _upload_thumbnail(self, image: QImage, source_path: str) -> None:
         card = self.active_card()
         if card is None or image.isNull():
             return
@@ -1405,7 +1408,8 @@ class QuickViewController(QObject):
             return
         if shot_id in self._thumbnail_uploads:
             return
-        worker = _ThumbnailUploadWorker(api, shot_id, image)
+        shot_dir = card._normalized_shot_dir() if getattr(card, "shot_dir", None) else None
+        worker = _ThumbnailUploadWorker(api, shot_id, image, shot_dir, source_path)
         worker.signals.finished.connect(self._on_thumbnail_uploaded)
         self._thumbnail_uploads[shot_id] = (worker, weakref.ref(card))
         self._popup.set_thumbnail_upload_state(True, "Saving current frame…")

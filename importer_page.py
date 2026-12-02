@@ -24,6 +24,9 @@ import http_help
 
 
 # Valid image extensions for thumbnail support
+from shot_thumbnails import latest_shot_thumbnail
+
+
 VALID_EXTS = {".png", ".jpg", ".jpeg"}
 TIMELINE_SKIP_DIRS = {"assets", "job_assets"}
 SHOT_SKIP_DIRS = {"assets", "timeline_assets"}
@@ -166,7 +169,7 @@ class ScanWorker(QObject):
                         if shot_dir.name.lower() in SHOT_SKIP_DIRS:
                             continue
                         # Find the newest image for thumbnail
-                        thumb_path = newest_image_in_dir(shot_dir)
+                        thumb_path = latest_shot_thumbnail(shot_dir) or newest_image_in_dir(shot_dir)
                         
                         # Check if shot exists and get current thumbnail
                         shot_db_info = existing_timeline_data["shots"].get(shot_dir.name, {})

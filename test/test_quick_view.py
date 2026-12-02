@@ -36,7 +36,7 @@ import widgets
 class FakePopup(QObject):
     dismissed = pyqtSignal()
     navigation_requested = pyqtSignal(int)
-    thumbnail_update_requested = pyqtSignal(QImage)
+    thumbnail_update_requested = pyqtSignal(QImage, str)
 
     def __init__(self):
         super().__init__()
@@ -486,11 +486,14 @@ class QuickViewTests(unittest.TestCase):
         popup._is_video = True
         popup._on_thumbnail_frame_changed(frame)
         captured = []
-        popup.thumbnail_update_requested.connect(captured.append)
+        popup.player = mock.Mock()
+        popup.player.source.return_value.toLocalFile.return_value = "/renders/sh010_v003.mp4"
+        popup.thumbnail_update_requested.connect(lambda frame, path: captured.append((frame, path)))
         popup.update_thumbnail_button.click()
         self.assertEqual(len(captured), 1)
-        self.assertEqual(captured[0].size(), image.size())
-        self.assertEqual(captured[0].pixelColor(0, 0), image.pixelColor(0, 0))
+        self.assertEqual(captured[0][1], "/renders/sh010_v003.mp4")
+        self.assertEqual(captured[0][0].size(), image.size())
+        self.assertEqual(captured[0][0].pixelColor(0, 0), image.pixelColor(0, 0))
 
         popup.set_thumbnail_upload_state(True)
         self.assertFalse(popup.update_thumbnail_button.isEnabled())
@@ -530,9 +533,9 @@ class QuickViewTests(unittest.TestCase):
 
         card._api.upload_shot_thumbnail.side_effect = upload
         with mock.patch.object(quick_view.QThreadPool, "globalInstance") as pool:
-            popup.thumbnail_update_requested.emit(image)
+            popup.thumbnail_update_requested.emit(image, "sh010_v003_preview.mp4")
             self.assertEqual(popup.thumbnail_states[-1][0], True)
-            popup.thumbnail_update_requested.emit(image)
+            popup.thumbnail_update_requested.emit(image, "sh010_v003_preview.mp4")
             pool.return_value.start.assert_called_once()
             worker = pool.return_value.start.call_args.args[0]
             worker.run()
@@ -548,7 +551,7 @@ class QuickViewTests(unittest.TestCase):
         controller, popup, card, image = self._thumbnail_upload_fixture()
         card._api.upload_shot_thumbnail.side_effect = RuntimeError("Server unavailable")
         with mock.patch.object(quick_view.QThreadPool, "globalInstance") as pool:
-            popup.thumbnail_update_requested.emit(image)
+            popup.thumbnail_update_requested.emit(image, "sh010_v003_preview.mp4")
             pool.return_value.start.call_args.args[0].run()
         card.apply_thumbnail_update.assert_not_called()
         self.assertEqual(popup.thumbnail_updates, [])
@@ -567,7 +570,7 @@ class QuickViewTests(unittest.TestCase):
 
         card._api.upload_shot_thumbnail.side_effect = upload
         card.apply_thumbnail_update.side_effect = lambda *_: apply_threads.append(QThread.currentThread())
-        popup.thumbnail_update_requested.emit(image)
+        popup.thumbnail_update_requested.emit(image, "sh010_v003_preview.mp4")
         for _ in range(200):
             if not controller._thumbnail_uploads:
                 break
@@ -582,7 +585,7 @@ class QuickViewTests(unittest.TestCase):
         other = FakeCard("sho020")
         other._shot_id = 20
         with mock.patch.object(quick_view.QThreadPool, "globalInstance") as pool:
-            popup.thumbnail_update_requested.emit(image)
+            popup.thumbnail_update_requested.emit(image, "sh010_v003_preview.mp4")
             worker = pool.return_value.start.call_args.args[0]
             controller.open_card(other)
             states = list(popup.thumbnail_states)

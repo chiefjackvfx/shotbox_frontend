@@ -99,6 +99,37 @@ class PluginInstallTests(unittest.TestCase):
         self.assertEqual((self.destination / "unrelated.py").read_text(), "keep")
         self.assertEqual(sorted(p.name for p in self.destination.iterdir()), ["one.py", "unrelated.py"])
 
+    def test_startup_check_only_offers_existing_stale_plugins(self):
+        with mock.patch.object(plugins_install, "houdini_preferences_candidates", return_value=[]), \
+             mock.patch.object(plugins_install.nuke_time_setup, "default_nuke_directory", return_value=self.root):
+            def check():
+                return plugins_install.pending_plugin_updates(str(self.exe), "")
+
+            self.assertFalse(check())
+            plugins_install.install_3de_plugins(str(self.exe))
+            self.assertFalse(check())
+            (self.source / "two.py").write_text("new addition")
+            updates = check()
+            self.assertEqual(list(updates), ["3DE"])
+            self.assertFalse((self.destination / "two.py").exists())
+            self.assertFalse(updates["3DE"]().failures)
+            self.assertFalse(check())
+
+            self.patch.stop()
+            plugins_install.install_houdini_plugin(str(self.root))
+            runtime = self.root / "shotbox_3de_import/python/incremental_save.py"
+            runtime.write_text("previous version")
+            updates = plugins_install.pending_plugin_updates("", str(self.root))
+            self.assertEqual(runtime.read_text(), "previous version")
+            self.assertFalse(updates[f"Houdini ({self.root})"]().failures)
+            self.assertFalse(plugins_install.pending_plugin_updates("", str(self.root)))
+
+            startup = self.root / "init.py"
+            startup.write_text("import nuke\n")
+            self.assertFalse(check())
+            startup.write_text("import nuke\nnuke.pluginAddPath('/old/shotbox/plugins/nuke')\n")
+            self.assertIn("Nuke", check())
+
     def test_resolution_root_bin_symlink_env_home_path_and_cwd(self):
         root_exe = self.install / "3DE4"
         root_exe.touch()

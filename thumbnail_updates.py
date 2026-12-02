@@ -12,20 +12,28 @@ from PyQt6.QtCore import QObject, QRunnable, pyqtSignal
 from PyQt6.QtGui import QImage
 from app_cache import cache_directory, temporary_cache_task
 from asset_paths import asset_path
+from shot_thumbnails import write_shot_thumbnail
 
 
 @temporary_cache_task
-def upload_thumbnail_image(api, shot_id: int, image: QImage) -> dict:
+def upload_thumbnail_image(api, shot_id: int, image: QImage, shot_dir=None, source_path=None) -> dict:
     if image.isNull():
         raise ValueError("No frame available for the thumbnail.")
-    with TemporaryDirectory(prefix="shotbox_thumbnail_", dir=cache_directory("temp")) as directory:
-        path = Path(directory) / f"shot_{shot_id}_{uuid4().hex}.png"
-        if not image.save(str(path), "PNG"):
+    if shot_dir:
+        path = write_shot_thumbnail(shot_dir, ".png", lambda filename: image.save(filename, "PNG"),
+                                    source_path=source_path)
+        if path is None:
             raise RuntimeError("Could not save the captured frame.")
-        updated = api.upload_shot_thumbnail(shot_id, str(path))
-        if not updated or not updated.get("thumbnail"):
-            raise RuntimeError("The server did not return an updated thumbnail.")
-        return updated
+        updated = api.upload_shot_thumbnail(shot_id, path)
+    else:
+        with TemporaryDirectory(prefix="shotbox_thumbnail_", dir=cache_directory("temp")) as directory:
+            path = Path(directory) / f"shot_{shot_id}_{uuid4().hex}.png"
+            if not image.save(str(path), "PNG"):
+                raise RuntimeError("Could not save the captured frame.")
+            updated = api.upload_shot_thumbnail(shot_id, str(path))
+    if not updated or not updated.get("thumbnail"):
+        raise RuntimeError("The server did not return an updated thumbnail.")
+    return updated
 
 
 class ThumbnailUpdateCancelled(Exception):
@@ -263,7 +271,8 @@ class BatchThumbnailWorker(QRunnable):
                     image = extract_preview_thumbnail(preview, check_cancelled=self._cancelled.is_set, **options)
                     if self._cancelled.is_set():
                         break
-                    updated = upload_thumbnail_image(self.api, shot_id, image)
+                    shot_dir = self.folders.convert_path(shot["base_path"]) if shot.get("base_path") else None
+                    updated = upload_thumbnail_image(self.api, shot_id, image, shot_dir, preview)
                     summary["updated"] += 1
                     self.signals.updated.emit(shot_id, updated["thumbnail"], image)
             except ThumbnailUpdateCancelled:

@@ -160,6 +160,7 @@ class FakeSettingsPage(QWidget):
 class AutoUpdateHarness(main.MainWindow):
     def __init__(self):
         QMainWindow.__init__(self)
+        self.page_timeline_review = mock.Mock()
         self.page_settings = FakeSettingsPage()
         self.page_nukedash = SimpleNamespace()
         self.tabs = QTabWidget()
@@ -237,6 +238,26 @@ class MainAutoUpdateTests(unittest.TestCase):
             ["Open Settings", "Remind Later"],
         )
         self.assertIn(status.status_message, dialog.informative_text)
+
+    def test_plugin_update_requires_consent_and_only_prompts_when_stale(self):
+        window = AutoUpdateHarness()
+        self.addCleanup(window.deleteLater)
+        install = mock.Mock(return_value=SimpleNamespace(failures={}))
+        buttons = QtMessageBox.StandardButton
+        with (
+            mock.patch.object(main.plugins_install, "pending_plugin_updates",
+                              side_effect=[{}, {"Houdini": install}, {"Houdini": install}]),
+            mock.patch.object(main.QMessageBox, "question", side_effect=[buttons.No, buttons.Yes]) as ask,
+            mock.patch.object(main.QMessageBox, "information"),
+            mock.patch.object(window, "_start_automatic_update_check") as app_check,
+        ):
+            window._check_startup_updates()
+            ask.assert_not_called()
+            window._check_startup_updates()
+            install.assert_not_called()
+            window._check_startup_updates()
+            install.assert_called_once_with()
+            self.assertEqual(app_check.call_count, 3)
 
     def test_checker_fetches_once_asynchronously_and_applies_result(self):
         window = AutoUpdateHarness()

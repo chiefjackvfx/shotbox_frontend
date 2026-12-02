@@ -41,6 +41,7 @@ from timeline_limits import validate_video_track, MAX_VIDEO_LAYERS
 import create_nk
 import path_mapping
 from asset_paths import asset_path
+from shot_thumbnails import write_shot_thumbnail
 from colourspace_defaults import COLOURSPACE_LIST, DEFAULT_COLOURSPACE
 
 # Optional imports
@@ -769,6 +770,12 @@ class NukeScriptGenerator:
 class ThumbnailGenerator:
     """Generates thumbnails from video clips."""
 
+    @classmethod
+    def generate_for_shot(cls, shot_folder, video_path, **options):
+        return write_shot_thumbnail(
+            shot_folder, ".jpeg", lambda path: cls.generate(video_path, path, **options), source_path=video_path
+        )
+
     @staticmethod
     def _generate_with_pyav(video_path: str, output_path: str, frame: int,
                            input_colourspace: Optional[str] = None) -> Optional[str]:
@@ -1116,19 +1123,13 @@ class ImportWorker(QObject):
                     # Step 2: Generate thumbnail
                     primary_clip = shot.primary_clip
                     if primary_clip and primary_clip.filepath != "offline":
-                        thumb_path = os.path.join(shot_folder, f"{shot.name}_thumb_{INITIAL_IMPORT_VERSION_TAG}.jpeg")
-                        if not os.path.isfile(thumb_path):
-                            frame = round(primary_clip.media_timing['cut_start']) if primary_clip.media_timing else 1
-                            colourspace = (primary_clip.media_timing or {}).get('input_colourspace', self.colourspace)
-                            result = self.thumb_gen.generate(primary_clip.filepath, thumb_path, frame=frame,
-                                                             input_colourspace=colourspace)
-                            if result:
-                                shot.thumbnail_path = result
-                            else:
-                                stats.errors.append(f'{shot.name}: thumbnail could not be generated; check decoding and input transform.')
-                        else:
-                            shot.thumbnail_path = thumb_path
-                    
+                        frame = round(primary_clip.media_timing['cut_start']) if primary_clip.media_timing else 1
+                        colourspace = (primary_clip.media_timing or {}).get('input_colourspace', self.colourspace)
+                        shot.thumbnail_path = self.thumb_gen.generate_for_shot(
+                            shot_folder, primary_clip.filepath, frame=frame, input_colourspace=colourspace)
+                        if not shot.thumbnail_path:
+                            stats.errors.append(f'{shot.name}: thumbnail could not be generated; check decoding and input transform.')
+
                     # Step 3: Create Nuke script
                     script_path = os.path.join(shot_folder, "scripts", f"{shot.name}_{INITIAL_IMPORT_VERSION_TAG}.nk")
                     if not os.path.isfile(script_path):
@@ -1199,29 +1200,15 @@ class ThumbnailWorker(QThread):
             
             primary_clip = shot.primary_clip
             if primary_clip and primary_clip.filepath != "offline":
-                # Generate to temp location next to source files
-                thumb_dir = os.path.dirname(primary_clip.filepath)
-                thumb_dir = os.path.join(thumb_dir, "v1_thumbs")
-                
+                parser = self.parent().parser
+                shot_dir = shot.folder_path or os.path.join(parser.project_root, "VFX", parser.edit_name, shot.name)
                 try:
-                    os.makedirs(thumb_dir, exist_ok=True)
-                except Exception as e:
-                    print(f"[Thumbnail] Could not create dir {thumb_dir}: {e}")
-                    continue
-                
-                thumb_path = os.path.join(thumb_dir, f"{shot.name}_thumb_{INITIAL_IMPORT_VERSION_TAG}.jpeg")
-                
-                if not os.path.isfile(thumb_path):
-                    colourspace = (primary_clip.media_timing or {}).get('input_colourspace', getattr(self.parent(), 'colourspace', None))
-                    result = ThumbnailGenerator.generate(primary_clip.filepath, thumb_path,
-                                                         input_colourspace=colourspace)
-                    if result:
-                        shot.thumbnail_path = result
-                    else:
-                        print(f"[Thumbnail] Failed to generate: {thumb_path}")
-                else:
-                    shot.thumbnail_path = thumb_path
-        
+                    shot.thumbnail_path = ThumbnailGenerator.generate_for_shot(
+                        shot_dir, primary_clip.filepath,
+                        input_colourspace=(primary_clip.media_timing or {}).get('input_colourspace', self.parent().colourspace))
+                except OSError as exc:
+                    print(f"[Thumbnail] Could not save thumbnail for {shot.name}: {exc}")
+
         self.finished_signal.emit()
 
 
@@ -1649,12 +1636,10 @@ class XMLImportPage(QWidget):
             # Generate thumbnail if needed
             primary = shot.primary_clip
             if primary and primary.filepath != "offline":
-                thumb_path = os.path.join(shot_folder, f"{shot.name}_thumb_{INITIAL_IMPORT_VERSION_TAG}.jpeg")
-                if not os.path.isfile(thumb_path):
-                    shot.thumbnail_path = ThumbnailGenerator.generate(
-                        primary.filepath, thumb_path,
-                        input_colourspace=(primary.media_timing or {}).get('input_colourspace', self.colourspace))
-            
+                shot.thumbnail_path = ThumbnailGenerator.generate_for_shot(
+                    shot_folder, primary.filepath,
+                    input_colourspace=(primary.media_timing or {}).get('input_colourspace', self.colourspace))
+
             # Create Nuke script
             nuke_gen.create_nuke_script(shot, shot_folder, self.parser.project_root)
             
@@ -1908,19 +1893,11 @@ class XMLImportPage(QWidget):
             parsed_shot.folder_path = shot_folder_path
 
             # Generate thumbnail
-            thumbnail_file_path = os.path.join(
-                shot_folder_path, f"{parsed_shot.name}_thumb_{INITIAL_IMPORT_VERSION_TAG}.jpeg"
+            parsed_shot.thumbnail_path = ThumbnailGenerator.generate_for_shot(
+                shot_folder_path, parsed_shot.primary_clip.filepath,
+                input_colourspace=parsed_shot.primary_clip.media_timing['input_colourspace'],
+                frame=0,
             )
-            if not os.path.isfile(thumbnail_file_path):
-                ThumbnailGenerator.generate(
-                    video_path=parsed_shot.primary_clip.filepath,
-                    output_path=thumbnail_file_path,
-                    input_colourspace=parsed_shot.primary_clip.media_timing['input_colourspace'],
-                    frame=0,
-                )
-
-            if os.path.isfile(thumbnail_file_path):
-                parsed_shot.thumbnail_path = thumbnail_file_path
 
             # Create Nuke script
             nuke_script_generator = NukeScriptGenerator(

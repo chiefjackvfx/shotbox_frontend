@@ -486,9 +486,13 @@ class ConfigureMixin(UIToolsMixin):
 
         # Copy thumbnail
         try:
-            folderThumb = os.path.join(nukeFolder, f"{shotNumber}_thumb_v01.jpeg")
-            if thumb and os.path.isfile(thumb):
-                shutil.copyfile(thumb, folderThumb)
+            from shot_thumbnails import write_shot_thumbnail
+            if single:
+                write_shot_thumbnail(nukeFolder, ".jpeg", lambda path: self.thumb_grab(read_paths[0], path, 25),
+                                     source_path=read_paths[0])
+            elif thumb and os.path.isfile(thumb):
+                write_shot_thumbnail(nukeFolder, ".jpeg", lambda path: shutil.copyfile(thumb, path),
+                                     source_path=read_paths[0])
         except:
             print("Failed to copy thumbnail")
 
@@ -633,11 +637,6 @@ class ShotSetupDrop(QWidget, ConfigureMixin):
 
     def makeshot(self):
         """Create a single shot from dropped files."""
-        thumblocation = os.path.join(
-            os.path.dirname(self.movselection),
-            f"{self.singleshoNametextbox.text()}_thumb_v01.jpeg"
-        )
-        thumb = self.thumb_grab(self.movselection, thumblocation, 25)
         duration = self.movDuration(self.movselection)
         
         # Call the full folderSetup
@@ -645,7 +644,7 @@ class ShotSetupDrop(QWidget, ConfigureMixin):
             result = self.folderSetup(
                 shotIndex=1,
                 read_paths=self.movselection,
-                thumb=thumb,
+                thumb=None,
                 duration=duration,
                 single=True
             )

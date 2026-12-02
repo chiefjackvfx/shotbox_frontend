@@ -1,6 +1,8 @@
-"""Install ShotBox's bundled plugins into an existing 3DE installation."""
+"""Install ShotBox's bundled plugins for 3DE, Houdini and Nuke."""
 
 from dataclasses import dataclass, field
+from functools import partial
+import logging
 import os
 import re
 from pathlib import Path
@@ -111,8 +113,7 @@ def resolve_houdini_preferences(folder: str) -> Path:
     return path
 
 
-def install_houdini_plugin(folder: str) -> InstallResult:
-    destination = resolve_houdini_preferences(folder)
+def _houdini_files(destination):
     source = Path(__file__).resolve().parent / "plugins" / "houdini"
     runtime = (
         "python/shotbox_3de_import.py",
@@ -129,10 +130,17 @@ def install_houdini_plugin(folder: str) -> InstallResult:
     for path in [source / name for name in runtime] + [package]:
         if not path.is_file():
             raise FileNotFoundError(f"Bundled Houdini plugin file missing: {path}")
+    return ([(source / name, destination / "shotbox_3de_import" / name) for name in runtime],
+            (package, destination / "packages" / package.name))
+
+
+def install_houdini_plugin(folder: str) -> InstallResult:
+    destination = resolve_houdini_preferences(folder)
+    runtime, package = _houdini_files(destination)
     result = InstallResult(destination)
-    _install_files([(source / name, destination / "shotbox_3de_import" / name) for name in runtime], result)
+    _install_files(runtime, result)
     if not result.failures:
-        _install_files([(package, destination / "packages" / package.name)], result)
+        _install_files([package], result)
     return result
 
 
@@ -140,7 +148,7 @@ NUKE_BLOCK_START = "# BEGIN SHOTBOX MANAGED NUKE PLUGINS"
 NUKE_BLOCK_END = "# END SHOTBOX MANAGED NUKE PLUGINS"
 
 
-def nuke_startup_text(original, source):
+def nuke_startup_text(original, source, *, existing_only=False):
     """Replace only our managed block or a recognized standalone legacy call."""
     import ast
     text = original
@@ -172,6 +180,8 @@ def nuke_startup_text(original, source):
                 or call.func.value.id != "nuke" or ";" in lines[expression.lineno - 1]):
             raise ValueError("Custom Shotbox plugin registration found. Remove that registration manually, then retry.")
         remove.update(range(expression.lineno - 1, expression.end_lineno))
+    if existing_only and NUKE_BLOCK_START not in original and not remove:
+        return None
     preserved = "".join(line for index, line in enumerate(lines) if index not in remove)
     block = (NUKE_BLOCK_START + "\nimport nuke\nnuke.pluginAddPath(" + repr(str(source)) + ")\n"
              + NUKE_BLOCK_END + "\n")
@@ -243,3 +253,54 @@ def install_nuke_plugin(nuke_home=None, configuration=None):
         except (OSError, ValueError) as exc:
             result.failures["menu.py"] = str(exc)
     return result
+
+def _installed_files_need_update(files):
+    return (any(target.is_file() for _, target in files)
+            and any(not target.is_file() or source.read_bytes() != target.read_bytes()
+                    for source, target in files))
+
+
+def pending_plugin_updates(executable, houdini_folder):
+    """Return installers for existing integrations that differ from this bundle."""
+    updates = {}
+    logger = logging.getLogger(__name__)
+    if executable:
+        try:
+            destination = resolve_destination(executable)
+            files = [(source, destination / source.name) for source in bundled_scripts()]
+            if _installed_files_need_update(files):
+                updates["3DE"] = partial(install_3de_plugins, executable)
+        except (OSError, ValueError) as exc:
+            logger.warning("Could not check 3DE plugins: %s", exc)
+
+    try:
+        folders = houdini_preferences_candidates()
+    except OSError as exc:
+        logger.warning("Could not discover Houdini preferences: %s", exc)
+        folders = []
+    if houdini_folder:
+        folders.append(houdini_folder)
+    for folder in folders:
+        try:
+            destination = resolve_houdini_preferences(folder)
+            runtime, package = _houdini_files(destination)
+            if _installed_files_need_update([*runtime, package]):
+                updates[f"Houdini ({destination})"] = partial(install_houdini_plugin, str(destination))
+        except (OSError, ValueError) as exc:
+            logger.warning("Could not check Houdini plugins in %s: %s", folder, exc)
+
+    try:
+        home = nuke_time_setup.default_nuke_directory()
+        startup = home / "init.py"
+        if startup.is_file():
+            original = startup.read_text(encoding="utf-8-sig")
+            source = Path(__file__).resolve().parent / "plugins" / "nuke"
+            expected = nuke_startup_text(original, source, existing_only=True)
+            if expected is not None:
+                menu = home / "menu.py"
+                registration = nuke_time_setup._registration(nuke_time_setup.default_config_path())
+                if expected != original or not menu.is_file() or registration not in menu.read_bytes():
+                    updates["Nuke"] = partial(install_nuke_plugin, home)
+    except (OSError, ValueError) as exc:
+        logger.warning("Could not check Nuke plugins: %s", exc)
+    return updates

@@ -873,12 +873,13 @@ class VideoViewerWidget(QWidget):
     def is_showing_still(self) -> bool:
         return self._showing_still
 
-    def show_still(self, image: QImage):
+    def show_still(self, image: QImage, source_path=""):
         """Display a still image without changing playback state."""
         if image is None or image.isNull():
             return
         self.clear_media()
         self._showing_still = True
+        self.current_still_path = source_path
         self.video_widget.set_frame_image(image)
         self._update_canvas_geometry()
         self.playback_status_changed.emit("Thumbnail")
@@ -2857,7 +2858,7 @@ class ReviewPageLogic:
             if not image.load(local_path):
                 self._set_status(f"Thumbnail file not found: {local_path}")
                 return
-        self.widget.video_viewer.show_still(image)
+        self.widget.video_viewer.show_still(image, thumbnail_url)
         self._set_status("Thumbnail")
     
     def _on_add_task(self):
@@ -2963,18 +2964,14 @@ class ReviewPageLogic:
             print("[Review] No frame available for thumbnail")
             return
 
-        output_dir = Path("media") / "review_thumbnails"
-        output_dir.mkdir(parents=True, exist_ok=True)
-        timestamp = int(time.time())
-        filename = f"shot_{shot_id}_frame_{self.widget.video_viewer.current_frame}_{timestamp}.png"
-        output_path = output_dir / filename
-
-        if not image.save(str(output_path), "PNG"):
-            print(f"[Review] Failed to save thumbnail: {output_path}")
-            return
+        from thumbnail_updates import upload_thumbnail_image
 
         try:
-            updated = self._api.upload_shot_thumbnail(shot_id, str(output_path))
+            base_path = self.current_shot.get("base_path")
+            shot_dir = self._files_io.convert_path(base_path) if base_path else None
+            viewer = self.widget.video_viewer
+            source_path = viewer.current_still_path if viewer.is_showing_still() else viewer.current_video_path
+            updated = upload_thumbnail_image(self._api, shot_id, image, shot_dir, source_path)
         except Exception as exc:
             print(f"[Review] Thumbnail upload failed: {exc}")
             return
