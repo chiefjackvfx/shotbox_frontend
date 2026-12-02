@@ -6,19 +6,25 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
-- [2026-12-02 05:12:56 PM +00:00] Offer Retry and Ignore when opening offline projects.
-
-- [2026-12-02 12:41:27 PM +00:00] Prompt to update outdated plugins when ShotBox starts.
-
 ### Changed
-
-- [2026-12-02 04:24:35 PM +00:00] Match thumbnail versions to source media and retain repeat captures.
-
-- [2026-12-02 04:20:10 PM +00:00] Store versioned thumbnails in each shot’s shot_assets/thumbnails folder.
 
 ### Fixed
 
-- [2026-12-02 05:03:53 PM +00:00] Prevent project file actions from recreating missing job folders.
+## 6.2.6 - 2026-12-02
+
+### Added
+
+- Offer Retry and Ignore when opening offline projects.
+- Prompt to update outdated plugins when ShotBox starts.
+
+### Changed
+
+- Match thumbnail versions to source media and retain repeat captures.
+- Store versioned thumbnails in each shot’s shot_assets/thumbnails folder.
+
+### Fixed
+
+- Prevent project file actions from recreating missing job folders.
 
 ## 6.2.5 - 2026-12-02
 
