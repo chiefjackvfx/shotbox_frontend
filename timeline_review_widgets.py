@@ -43,7 +43,7 @@ class ReviewPicture(QWidget):
         self.setMouseTracking(True)
         self.image = QImage()
         self.reference_image = QImage()
-        self.reference_opacity = .5
+        self.reference_opacity = 0.
         self.reference_wipe = False
         self.wipe_centre = QPointF(.5, .5)
         self.wipe_angle = 0.

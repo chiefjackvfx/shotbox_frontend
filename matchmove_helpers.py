@@ -166,7 +166,9 @@ def _iter_3de_candidates() -> list[str]:
 
     if os.name == "nt":
         candidates.extend(WINDOWS_THREEDE_CANDIDATES)
-        for env_name in ("ProgramFiles", "ProgramFiles(x86)"):
+        for child in sorted((Path.home() / "Documents").glob("3DE*"), reverse=True):
+            candidates.extend(str(child / filename) for filename in ("bin/3DE4.exe", "3DE4.exe"))
+        for env_name in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"):
             root = os.environ.get(env_name, "").strip()
             if not root:
                 continue

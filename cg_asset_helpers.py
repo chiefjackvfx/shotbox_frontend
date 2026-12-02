@@ -46,6 +46,19 @@ def validate_new_destination(destination: Path) -> None:
         raise FileExistsError(f"An asset with this name already exists:\n{destination}")
 
 
+def _windows_program_files_matches(pattern: str) -> list[str]:
+    matches = []
+    for variable in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"):
+        if root := os.environ.get(variable):
+            matches.extend(Path(root).glob(pattern))
+
+    def version(path: Path) -> tuple[int, ...]:
+        install = path.parent.parent if path.parent.name.lower() == "bin" else path.parent
+        return tuple(int(n) for n in re.findall(r"\d+", install.name))
+
+    return [str(path) for path in sorted(set(matches), key=version, reverse=True) if path.is_file()]
+
+
 def resolve_houdini(configured: str = "") -> tuple[Path, Path]:
     """Resolve Houdini and hython from one installation; explicit settings win."""
     executable = "houdini.exe" if os.name == "nt" else "houdini"
@@ -56,6 +69,8 @@ def resolve_houdini(configured: str = "") -> tuple[Path, Path]:
         if os.environ.get("HFS"):
             candidates.append(str(Path(os.environ["HFS"]) / "bin" / executable))
         candidates.append(executable)
+        if os.name == "nt":
+            candidates.extend(_windows_program_files_matches("Side Effects Software/Houdini */bin/houdini.exe"))
     for value in candidates:
         expanded = os.path.expandvars(os.path.expanduser(value.strip()))
         found = shutil.which(expanded)
@@ -226,6 +241,8 @@ def publish_scene(prepared: Path, cg_root: Path, name: str) -> Path:
 def resolve_blender(configured: str = "") -> Path:
     value = os.path.expanduser(os.path.expandvars(configured.strip())) or "blender"
     found = shutil.which(value)
+    if not found and not configured.strip() and os.name == "nt":
+        found = next(iter(_windows_program_files_matches("Blender Foundation/Blender */blender.exe")), None)
     if not found:
         raise FileNotFoundError(f"Could not run Blender ({value}). Set Blender Executable in Settings.")
     return Path(found).resolve()

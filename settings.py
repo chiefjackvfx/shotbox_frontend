@@ -631,6 +631,17 @@ class SettingsPage(QWidget):
         blender_exe_row.addWidget(self.blender_exe_browse_btn)
         preview_layout.addRow("Blender Executable:", blender_exe_row)
 
+        if sys.platform == "win32":
+            auto_find = QPushButton("Auto Find")
+            auto_find.setToolTip("Find installed Windows applications for empty or missing executable paths.")
+            auto_find.clicked.connect(self._auto_find_executables)
+            self.executable_search_status = QLabel()
+            self.executable_search_status.setWordWrap(True)
+            auto_find_row = QHBoxLayout()
+            auto_find_row.addWidget(auto_find)
+            auto_find_row.addWidget(self.executable_search_status, 1)
+            preview_layout.addRow("", auto_find_row)
+
         container_layout.addWidget(preview_group)
 
         deadline_group = self._create_group_box("Deadline Denoise")
@@ -1853,6 +1864,35 @@ class SettingsPage(QWidget):
         self._flush_autosave()
         self._load_django_users()
         QMessageBox.information(self, "Users Refreshed", f"Loaded {len(self._django_users)} users from server.")
+
+    def _auto_find_executables(self):
+        from cg_asset_helpers import resolve_blender, resolve_houdini
+        from matchmove_helpers import resolve_3de_executable
+        from nuke_headless_tasks import find_nuke_executable
+
+        applications = (
+            ("Nuke", self.nuke_exe_path_edit, find_nuke_executable),
+            ("3DE", self.threede_exe_path_edit, resolve_3de_executable),
+            ("Houdini", self.houdini_exe_path_edit, lambda: resolve_houdini()[0]),
+            ("Blender", self.blender_exe_path_edit, resolve_blender),
+        )
+        missing = []
+        for name, field, find in applications:
+            current = Path(field.text().strip())
+            if current.suffix.lower() == ".exe" and current.is_file():
+                continue
+            try:
+                path = find()
+            except OSError:
+                path = None
+            if path and Path(path).suffix.lower() == ".exe" and Path(path).is_file():
+                field.setText(str(Path(path).absolute()))
+            else:
+                missing.append(name)
+        self.executable_search_status.setText(
+            "Use Browse to locate " + ", ".join(missing) + "." if missing
+            else "All four executable paths are set."
+        )
 
     def _on_browse_nuke_exe(self):
         """Browse for Nuke executable path."""

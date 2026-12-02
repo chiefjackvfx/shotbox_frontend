@@ -313,9 +313,9 @@ class NativeReviewTests(unittest.TestCase):
         ref = self.page.reference
         ref.media = {"path": "guide.mp4", "fps": 25, "frame_count": 60, "has_audio": True}
         ref._controls(True)
-        ref.opacity.setValue(0)
-        ref.enabled.setChecked(True)
-        self.assertEqual(ref.volume.value(), 0)
+        self.assertEqual(ref.opacity.value(), 0)
+        self.assertTrue(ref.enabled.isChecked())
+        self.assertEqual(ref.volume.value(), 100)
         ref.volume.setValue(60)
         self.page.playing = True
         self.page.playback_speed = 2
@@ -423,6 +423,8 @@ class NativeReviewTests(unittest.TestCase):
 
     def test_wipe_controls_and_shortcut_preserve_overlay_opacity(self):
         reference = self.page.reference
+        reference.opacity.setValue(50)
+        reference.enabled.setChecked(False)
         reference.media = {'path': 'reference.mp4', 'fps': 25, 'frame_count': 12}
         reference._controls(True)
         reference.opacity.setValue(30)
@@ -462,6 +464,8 @@ class NativeReviewTests(unittest.TestCase):
 
     def test_reference_keeps_complete_blend_during_slow_decode_and_swaps_frame_pair(self):
         reference = self.page.reference
+        reference.opacity.setValue(50)
+        reference.enabled.setChecked(False)
         reference.media = {'path': 'reference.mp4', 'fps': 25, 'frame_count': 12}
         callbacks = []
         def submit(fn, done=None, **kwargs):
@@ -509,6 +513,8 @@ class NativeReviewTests(unittest.TestCase):
 
     def test_reference_decode_error_releases_pending_primary_without_stalling(self):
         reference = self.page.reference
+        reference.opacity.setValue(50)
+        reference.enabled.setChecked(False)
         reference.media = {'path': 'reference.mp4', 'fps': 25, 'frame_count': 12}
         reference.enabled.blockSignals(True)
         reference.enabled.setChecked(True)
@@ -528,6 +534,8 @@ class NativeReviewTests(unittest.TestCase):
 
     def test_reference_discards_stale_decode_and_toggle_hides_immediately(self):
         reference = self.page.reference
+        reference.opacity.setValue(50)
+        reference.enabled.setChecked(False)
         reference.media = {'path': 'reference.mp4', 'fps': 25, 'frame_count': 10}
         callbacks = []
         def submit(fn, done=None, **kwargs):
@@ -696,6 +704,7 @@ class LocalMediaTests(unittest.TestCase):
                     QTest.qWait(10)
                 self.assertIsNotNone(page._display_key)
                 data["online_reference"] = str(path)
+                page.reference.opacity.setValue(50)
                 page.reference.follow_timeline(data)
                 deadline = time.monotonic() + 3
                 while (page.reference.media is None or page.reference.waiting) and time.monotonic() < deadline:
