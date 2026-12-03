@@ -6,9 +6,20 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
+- [2026-12-02 06:03:56 PM +00:00] Add optional Linux WebEngine packaging and runtime qualification tests.
+- [2026-12-02 06:01:03 PM +00:00] Extract single native file drops with strict MIME validation tests.
+- [2026-12-02 06:06:28 PM +00:00] Reveal and place renders within authenticated job bindings.
+- [2026-12-02 05:27:51 PM +00:00] Open per-job Toolbox board windows with browser fallback.
+- [2026-12-02 05:27:51 PM +00:00] Test board sign-in, isolation, retry, and window cleanup.
+
 ### Changed
 
+- [2026-12-02 05:37:03 PM +00:00] Enlarge review picture with collapsible controls and compact task lanes.
+
 ### Fixed
+
+- [2026-12-03T11:13:17+00:00] Reuse authenticated board sessions until logout or workspace switch.
+- [2026-12-02 06:07:53 PM +00:00] Dispose launcher QObjects before QApplication teardown; test clean process exit.
 
 ## 6.2.6 - 2026-12-02
 

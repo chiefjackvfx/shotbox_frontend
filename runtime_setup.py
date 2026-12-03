@@ -51,6 +51,22 @@ INFERENCE_VERSIONS = {
     "torch": "2.11.0", "torchvision": "0.26.0", "torchaudio": "2.11.0",
     "transformers": "5.14.1", "ltx-core": "1.5.0", "ltx-pipelines": "1.5.0",
 }
+BOARDS_VERSIONS = {
+    "PyQt6": "6.11.0", "PyQt6-Qt6": "6.11.2", "PyQt6-sip": "13.13.0",
+    "PyQt6-WebEngine": "6.11.0", "PyQt6-WebEngine-Qt6": "6.11.2",
+}
+
+
+def boards_requirements(root):
+    """Only offer the optional browser on the qualified native Linux platform."""
+    if sys.platform != "linux" or platform.machine().lower() != "x86_64":
+        raise RuntimeError("Embedded Boards packaging is qualified only on Linux x86_64.")
+    path = Path(root) / "requirements-boards-linux-x86_64.txt"
+    if not path.is_file():
+        raise RuntimeError(f"Missing optional Boards requirements: {path}")
+    return path
+
+
 INTERPRETER_CHECK = r'''
 import sys
 import sysconfig
@@ -77,7 +93,7 @@ for package, wanted in expected.items():
             errors.append(f"{package} requires {wanted}; found {found}.")
     except Exception as exc:
         errors.append(f"{package}: {exc}")
-if expected:
+if "torch" in expected:
     torch = sys.modules.get("torch")
     if torch is not None and getattr(torch.version, "cuda", None) != "13.0":
         errors.append("The CUDA 13.0 PyTorch build is required.")
@@ -319,9 +335,12 @@ def compatible_environment(python, root, environment, *, required_python=DEFAULT
         return False
 
 
-def verify_environment(python, root, environment, *, inference, required_python=DEFAULT_PYTHON):
+def verify_environment(python, root, environment, *, inference, required_python=DEFAULT_PYTHON, boards=False):
     modules = list(FRONTEND_MODULES) + (list(INFERENCE_MODULES) if inference else [])
-    versions = INFERENCE_VERSIONS if inference else {}
+    versions = dict(INFERENCE_VERSIONS) if inference else {}
+    if boards:
+        modules.extend(["PyQt6.QtWebEngineCore", "PyQt6.QtWebEngineWidgets"])
+        versions.update(BOARDS_VERSIONS)
     try:
         result = subprocess.run(
             [str(python), "-c", PROBE, python_version_string(required_python), json.dumps([modules, versions])], cwd=root,
@@ -340,9 +359,10 @@ def verify_environment(python, root, environment, *, inference, required_python=
 
 @temporary_cache_task
 def prepare_runtime(root=FRONTEND_ROOT, *, uv, base_python=None, inference=None,
-                    required_python=DEFAULT_PYTHON, requirements=None):
+                    required_python=DEFAULT_PYTHON, requirements=None, boards=False):
     version = python_version_string(required_python)
     root = Path(root).resolve()
+    extra = boards_requirements(Path(requirements).parent if requirements else root) if boards else None
     _check_runtime_paths(root)
     runtime = root / ".runtime"
     python = environment_python(root)
@@ -375,11 +395,14 @@ def prepare_runtime(root=FRONTEND_ROOT, *, uv, base_python=None, inference=None,
             print(f"[Shotbox] Installing Shotbox and Matte dependencies in {python}", flush=True)
             command = [str(uv), "--no-config", "pip", "install", "--python", str(python),
                        "--requirements", str(requirements or root / "requirements.txt")]
+            if extra is not None:
+                command.extend(["--requirements", str(extra)])
             if inference:
                 command.extend(["--torch-backend", "cu130"])
             run_setup_command(command, root=root, environment=environment,
                               journal=journal if migrate else None, state=state)
-            verify_environment(python, root, environment, inference=inference, required_python=required_python)
+            verify_environment(python, root, environment, inference=inference, required_python=required_python,
+                               **({"boards": True} if boards else {}))
             if migrate:
                 _write_journal(journal, {"schema": 1, "backup": backup.name if backup else None, "complete": True})
                 journal.unlink()
@@ -400,6 +423,8 @@ def main(argv=None):
     parser.add_argument("--uv", type=Path, required=True)
     parser.add_argument("--qualify-python313", action="store_true",
                         help="Prepare isolated .runtime/qualification/python313/venv; keep production unchanged.")
+    parser.add_argument("--with-boards", action="store_true",
+                        help="Install optional matching WebEngine wheels (Linux x86_64 only).")
     args = parser.parse_args(argv)
     required = QUALIFICATION_PYTHON if args.qualify_python313 else DEFAULT_PYTHON
     version = python_version_string(required)
@@ -412,9 +437,9 @@ def main(argv=None):
     try:
         if args.qualify_python313:
             from runtime_qualification import qualify_runtime
-            qualify_runtime(uv=args.uv)
+            qualify_runtime(uv=args.uv, **({"boards": True} if args.with_boards else {}))
         else:
-            prepare_runtime(uv=args.uv)
+            prepare_runtime(uv=args.uv, **({"boards": True} if args.with_boards else {}))
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"[Shotbox] Setup failed: {exc}\nCheck the connection and free disk space, then retry the installer.",
               file=sys.stderr, flush=True)

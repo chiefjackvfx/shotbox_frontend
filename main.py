@@ -258,6 +258,10 @@ class MainWindow(QMainWindow):
             self.tabs.addTab(self.page_activity, '📋 Activity')
 
         self.page_toolbox = ToolboxPage()
+        self.page_toolbox.bind_job_board(self._get_active_job_data,
+                                        lambda: self._settings_manager.get('server_url', ''))
+        self.page_nukedash.active_job_changed.connect(self.page_toolbox.refresh_job_board)
+        self.page_nukedash.jobs_data_updated.connect(self.page_toolbox.refresh_job_board)
         self.tabs.addTab(self.page_toolbox, 'Toolbox')
 
         # Settings page (keep at the end)
@@ -865,6 +869,7 @@ class MainWindow(QMainWindow):
             self._apply_theme_file(value)
 
         elif key == "django_username":
+            self.page_toolbox.close_boards()
             http_help.DjangoAPI.set_current_user_by_id(value)
             self._sync_automatic_nuke_time()
 
@@ -995,7 +1000,9 @@ class MainWindow(QMainWindow):
     
     def _on_server_url_changed(self, url: str):
         """Handle server URL change."""
+        self.page_toolbox.close_boards()
         self._update_server_url(url)
+        self.page_toolbox.refresh_job_board()
         self.page_timeline_review.reset_server()
         http_help.DjangoAPI.set_current_user_by_id(
             self._settings_manager.get("django_username")
@@ -1311,8 +1318,31 @@ def show_after_workspace_load(window, picker):
         reveal()
 
 
+def dispose_application_objects(app):
+    """Dispose UI objects after workers stop, while QApplication is still alive."""
+    import gc
+    from PyQt6 import sip
+    from PyQt6.QtCore import QCoreApplication, QEvent
+
+    for widget in app.topLevelWidgets():
+        if not sip.isdeleted(widget):
+            widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    # Leave Qt's internal application children to QApplication itself.
+    for child in app.children():
+        if sip.ispycreated(child) and not sip.isdeleted(child):
+            child.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    app.main_window = None
+    gc.collect()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
 if __name__ == '__main__':
     from artist_session import start_artist_session
+    from job_board import boards_enabled
+    if boards_enabled():
+        QtWidgets.QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     app = QtWidgets.QApplication(sys.argv)
     install_input_wheel_guard(app)
     app.setQuitOnLastWindowClosed(False)
@@ -1325,4 +1355,6 @@ if __name__ == '__main__':
         show_after_workspace_load(window, window._settings_manager.startup_picker)
 
     QTimer.singleShot(0, lambda: start_artist_session(MainWindow, session_ready))
-    sys.exit(app.exec())
+    exit_code = app.exec()
+    dispose_application_objects(app)
+    sys.exit(exit_code)

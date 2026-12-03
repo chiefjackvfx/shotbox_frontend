@@ -18,6 +18,8 @@ from PyQt6.QtWidgets import (
 )
 
 import copy_speed_ramps_up
+from board_session import BoardSessions
+from job_board import BoardWindow, board_url, boards_enabled
 
 
 def _connect_to_resolve():
@@ -43,6 +45,8 @@ class ToolboxPage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._tool_windows = {}
+        self.board_windows = {}
+        self._board_sessions = BoardSessions()
         self._setup_ui()
 
     def _setup_ui(self) -> None:
@@ -162,6 +166,11 @@ class ToolboxPage(QWidget):
         speed_ramps_layout.addWidget(self.copy_speed_ramps_status)
         content_layout.addWidget(speed_ramps_group)
 
+        self.board_button = QPushButton("Open Job Board")
+        self.board_button.setObjectName("open_job_board")
+        self.board_button.setEnabled(False)
+        content_layout.addWidget(self.board_button)
+
         from toolbox.registry import TOOLS
         content_layout.addSpacing(20)
         for tool in TOOLS:
@@ -175,6 +184,42 @@ class ToolboxPage(QWidget):
             button.clicked.connect(lambda _checked=False, entry=tool: self._open_tool(entry))
             tool_layout.addWidget(button)
             content_layout.addWidget(group)
+
+    def bind_job_board(self, active_job, server_url):
+        self._board_context = lambda: (active_job(), server_url())
+        self.board_button.clicked.connect(self._open_job_board)
+        self.refresh_job_board()
+
+    def refresh_job_board(self):
+        job, server = self._board_context()
+        enabled = boards_enabled()
+        self.board_button.setEnabled(enabled and board_url(server, job) is not None)
+        self.board_button.setToolTip('Select a job on a configured ShotBox server.' if enabled
+                                     else 'Job Boards are disabled on this desktop.')
+
+    def _open_job_board(self):
+        job, server = self._board_context()
+        url = board_url(server, job)
+        if url is None or not boards_enabled():
+            return
+        key = url.toString()
+        window = self.board_windows.get(key)
+        if window is None:
+            window = BoardWindow(self.window(), url, job.get('title') or job['id'], self._board_sessions)
+            self.board_windows[key] = window
+            window.closed.connect(lambda: self.board_windows.pop(key, None))
+            window.logged_out.connect(self.close_boards)
+        if window.isMinimized():
+            window.showNormal()
+        else:
+            window.show()
+        window.raise_()
+        window.activateWindow()
+
+    def close_boards(self):
+        self._board_sessions.reset()
+        for window in list(self.board_windows.values()):
+            window.close()
 
     def _open_tool(self, tool):
         window = self._tool_windows.get(tool.id)
@@ -221,6 +266,7 @@ class ToolboxPage(QWidget):
         window.activateWindow()
 
     def close_tools(self):
+        self.close_boards()
         for window in list(self._tool_windows.values()):
             window.close()
 

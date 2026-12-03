@@ -1,0 +1,307 @@
+"""A Job Board is a web session, not a desktop-rendered canvas."""
+import json
+import os
+import platform
+from pathlib import Path, PureWindowsPath
+from urllib.parse import unquote
+from uuid import uuid4
+
+from board_session import BoardSessions, origin as _origin
+from path_mapping import PROJECTS_DRIVE_ROOT, convert_path
+
+from PyQt6 import sip
+from PyQt6.QtCore import QFile, QLibraryInfo, QIODevice, QObject, QEvent, QTimer, Qt, QUrl, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QDesktopServices
+from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel
+
+
+def _relative(value):
+    return (isinstance(value, str) and value and not PureWindowsPath(value).drive
+            and not any(part in ('', '.', '..') for part in value.split('/'))
+            and not any(ord(c) < 32 or c in '\\:' for c in value))
+
+
+def reveal_relative(url):
+    if (not url.isValid() or url.scheme() != 'shotbox-reveal' or url.authority()
+            or url.hasQuery() or url.hasFragment()):
+        return None
+    encoded = bytes(url.toEncoded()).decode('ascii')
+    prefix = 'shotbox-reveal:/'
+    if not encoded.startswith(prefix):
+        return None
+    try:
+        value = unquote(encoded[len(prefix):], errors='strict')
+    except UnicodeError:
+        return None
+    return value if _relative(value) else None
+
+
+def bound_file(projects, binding, relative):
+    if not _relative(binding) or '/' in binding or not _relative(relative):
+        return None
+    try:
+        if not projects.is_absolute():
+            return None
+        root = projects.resolve(strict=True) / binding
+        target = (root / relative).resolve(strict=True)
+        if not root.is_symlink() and target.is_relative_to(root) and target.is_file():
+            return target
+    except (OSError, RuntimeError, ValueError):
+        pass
+    return None
+
+
+def boards_enabled():
+    return os.getenv("SHOTBOX_BOARDS_ENABLED") == "1"
+
+
+def board_url(server, job):
+    pk = (job or {}).get('id')
+    base = QUrl(server or '', QUrl.ParsingMode.StrictMode)
+    if (type(pk) is not int or pk <= 0 or not base.isValid() or not base.host()
+            or base.scheme() not in ('http', 'https') or '@' in base.authority()
+            or base.hasQuery() or base.hasFragment()):
+        return None
+    base.setPath(f"{base.path().rstrip('/')}/jobs/{pk}/board/")
+    return base
+
+
+def reveal_file(path):
+    """Ask the Linux file manager to select a file; never execute the file."""
+    from PyQt6.QtCore import QMetaType
+    from PyQt6.QtDBus import QDBusArgument, QDBusConnection, QDBusMessage
+    msg = QDBusMessage.createMethodCall('org.freedesktop.FileManager1',
+        '/org/freedesktop/FileManager1', 'org.freedesktop.FileManager1', 'ShowItems')
+    uri = bytes(QUrl.fromLocalFile(str(path)).toEncoded()).decode('ascii')
+    msg.setArguments([QDBusArgument([uri], QMetaType.Type.QStringList.value), ''])
+    reply = QDBusConnection.sessionBus().call(msg, timeout=1500)
+    if reply.type() == QDBusMessage.MessageType.ErrorMessage:
+        return QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
+    return True
+
+
+class _RevealBridge(QObject):
+    """Only the isolated top-frame script gets this channel; never page JavaScript."""
+    requested = pyqtSignal(str)
+
+    @pyqtSlot(str)
+    def link(self, href):
+        self.requested.emit(href)
+
+
+def _install_reveal(page, url, callback):
+    from PyQt6.QtWebChannel import QWebChannel
+    from PyQt6.QtWebEngineCore import QWebEngineScript
+    channel = QWebChannel(page)
+    bridge = _RevealBridge(channel)
+    bridge.requested.connect(callback)
+    channel.registerObject('board', bridge)
+    page.setWebChannel(channel, 1)
+    library = QFile(':/qtwebchannel/qwebchannel.js')
+    if not library.open(QIODevice.OpenModeFlag.ReadOnly):
+        return
+    script = QWebEngineScript()
+    script.setWorldId(1)
+    script.setRunsOnSubFrames(False)
+    script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentReady)
+    href = json.dumps(bytes(url.toEncoded()).decode('ascii'))
+    script.setSourceCode(bytes(library.readAll()).decode() + f"""
+        if (location.href === {href}) new QWebChannel(qt.webChannelTransport, channel => {{
+          document.addEventListener('click', e => {{
+            const a = e.target.closest?.('a[href]');
+            if (a?.protocol !== 'shotbox-reveal:') return;
+            e.preventDefault();
+            if (e.isTrusted && e.button === 0 && location.href === {href})
+              channel.objects.board.link(a.href);
+          }}, true);
+        }});
+    """)
+    page.scripts().insert(script)
+
+
+class BoardWindow(QWidget):
+    closed = pyqtSignal()
+    logged_out = pyqtSignal()
+
+    def __init__(self, parent, url, title, sessions=None):
+        super().__init__(parent, Qt.WindowType.Window)
+        self.setWindowTitle(f"Job Board — {title}")
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.resize(1000, 700)
+        layout = QVBoxLayout(self)
+        toolbar = QHBoxLayout()
+        layout.addLayout(toolbar)
+        self.status = QLabel()
+        toolbar.addWidget(self.status, 1)
+        self.retry = QPushButton('Retry')
+        self.retry.setObjectName('retry_board')
+        self.retry.hide()
+        toolbar.addWidget(self.retry)
+        browser = QPushButton('Open in browser')
+        browser.setObjectName('open_browser')
+        browser.clicked.connect(lambda: self._open_browser(url))
+        toolbar.addWidget(browser)
+        pin = QPushButton('Always on top')
+        pin.setObjectName('pin_board')
+        pin.setCheckable(True)
+        pin.toggled.connect(self._set_pinned)
+        toolbar.addWidget(pin)
+        self.view = None
+        self._epoch = 0
+        self._board = url
+        try:
+            if (platform.system() != 'Linux' or platform.machine() != 'x86_64'
+                    or QApplication.platformName() != 'xcb'):
+                raise ImportError('Unqualified platform')
+            from PyQt6.QtWebEngineCore import QWebEngineSettings
+            helper = os.environ.get('QTWEBENGINEPROCESS_PATH') or str(Path(
+                QLibraryInfo.path(QLibraryInfo.LibraryPath.LibraryExecutablesPath)) / 'QtWebEngineProcess')
+            if not os.path.isfile(helper) or not os.access(helper, os.X_OK):
+                raise ImportError('Missing renderer helper')
+            from PyQt6.QtWebChannel import QWebChannel  # required by the isolated reveal bridge
+            from PyQt6.QtWebEngineWidgets import QWebEngineView
+        except (ImportError, OSError):
+            self.status.setText('Embedded browser unavailable. Open in browser to use your browser session.')
+            self.resize(740, 100)
+            return
+        view = QWebEngineView(self)
+        view.setPage((sessions or BoardSessions()).page(url, view))
+        self.view = view
+        _install_reveal(view.page(), url, self._reveal_link)
+        view.settings().setUnknownUrlSchemePolicy(
+            QWebEngineSettings.UnknownUrlSchemePolicy.DisallowUnknownUrlSchemes)
+        self._projects = Path(convert_path(os.environ.get('SHOTBOX_BOARD_PROJECT_ROOT', PROJECTS_DRIVE_ROOT)))
+        QApplication.instance().installEventFilter(self)
+        view.urlChanged.connect(self._invalidate)
+        layout.addWidget(view)
+        logout_url = url.resolved(QUrl('../../../logout/'))
+        self._logout_requested = False
+        view.page().navigationRequested.connect(
+            lambda request: self._navigation_started(request, logout_url))
+        self.retry.clicked.connect(lambda: view.load(url))
+        view.loadFinished.connect(self._load_finished)
+        view.load(url)
+
+    def _load_finished(self, ok):
+        requested, self._logout_requested = self._logout_requested, False
+        # Forget local authority even if Django's signed-out landing page fails.
+        if requested:
+            self.logged_out.emit()
+            return
+        self.retry.setVisible(not ok)
+        if ok and self.view.url().path() == self._board.resolved(QUrl('../../../login/')).path():
+            self.status.setText('Sign in once here, or use Open in browser if already signed in there.')
+        else:
+            self.status.setText('' if ok else 'Board unavailable. Check the server, board access and feature flag.')
+
+    def _open_browser(self, url):
+        if not QDesktopServices.openUrl(url):
+            self.status.setText('Could not launch the default browser.')
+
+    def _set_pinned(self, pinned):
+        self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, pinned)
+        self.show()
+
+    def _navigation_started(self, request, logout):
+        ignored = QUrl.UrlFormattingOption.RemoveQuery | QUrl.UrlFormattingOption.RemoveFragment
+        target = request.url()
+        if target.scheme() == 'shotbox-reveal':
+            request.reject()
+            return
+        if (not request.isMainFrame() or _origin(target) != _origin(self._board)
+                or target.userInfo()):
+            request.reject()
+            return
+        self._invalidate()
+        if request.url().matches(logout, ignored):
+            self._logout_requested = True
+
+    def _invalidate(self, *_):
+        self._epoch += 1
+
+    def _with_binding(self, action):
+        """Read a fresh snapshot in an isolated JS world using this profile's session."""
+        view, epoch = self.view, self._epoch
+        def current():
+            return not sip.isdeleted(view) and self._epoch == epoch and view.url() == self._board
+        if not current():
+            return
+        href = json.dumps(bytes(self._board.toEncoded()).decode('ascii'))
+        key = json.dumps('binding_' + uuid4().hex)
+        script = f"""if (location.href === {href}) {{
+          fetch({href} + 'snapshot/', {{credentials:'same-origin', redirect:'error', cache:'no-store',
+            signal:AbortSignal.timeout(5000)}})
+          .then(r => r.ok ? r.json() : null)
+          .then(j => globalThis[{key}] = j?.job_root_relative || false)
+          .catch(() => globalThis[{key}] = false);
+        }}"""
+        # Async results cannot be returned as promises by runJavaScript. Poll only
+        # this isolated world's one-shot result; drop callbacks on navigation/close.
+        view.page().runJavaScript(script, 1)
+        def poll(remaining):
+            if not current():
+                return
+            def result(value):
+                if not current():
+                    return
+                if value is None and remaining:
+                    QTimer.singleShot(50, lambda: poll(remaining - 1))
+                elif isinstance(value, str):
+                    action(value)
+            view.page().runJavaScript(
+                f'(() => {{const v=globalThis[{key}];delete globalThis[{key}];return v}})()', 1, result)
+        poll(100)
+
+    def _reveal_link(self, href):
+        relative = reveal_relative(QUrl(href, QUrl.ParsingMode.StrictMode))
+        if relative and self.view.url() == self._board:
+            self._with_binding(lambda binding: self._reveal(binding, relative))
+
+    def _reveal(self, binding, relative):
+        path = bound_file(self._projects, binding, relative)
+        if path is not None:
+            reveal_file(path)
+
+    def _drop(self, binding, path, point):
+        if not _relative(binding) or '/' in binding:
+            return
+        try:
+            root = self._projects.resolve(strict=True) / binding
+            relative = path.resolve(strict=True).relative_to(root).as_posix()
+        except (ValueError, RuntimeError, OSError):
+            return
+        if bound_file(self._projects, binding, relative) is None:
+            return
+        zoom = self.view.zoomFactor()
+        args = json.dumps([relative, point.x()/zoom, point.y()/zoom])
+        href = json.dumps(bytes(self._board.toEncoded()).decode('ascii'))
+        self.view.page().runJavaScript(f"""if (location.href === {href}) {{
+          const [path,x,y] = {args};
+          const rect = document.getElementById('canvas')?.getBoundingClientRect();
+          window.shotboxBoardNativeDrop?.(path, Math.round(x-(rect?.left ?? 0)),
+                                              Math.round(y-(rect?.top ?? 0)));
+        }}""")
+
+    def eventFilter(self, target, event):
+        kind = event.type()
+        if kind not in (QEvent.Type.DragEnter, QEvent.Type.DragMove, QEvent.Type.Drop):
+            return False
+        view = self.view
+        if not isinstance(target, QWidget) or not view or (target != view and not view.isAncestorOf(target)):
+            return False
+        from job_board_mime import drop_file
+        path = drop_file(event.mimeData()) if view.url() == self._board else None
+        if path is None or not event.possibleActions() & Qt.DropAction.CopyAction:
+            event.ignore()
+        else:
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+            if kind == QEvent.Type.Drop:
+                point = target.mapTo(view, event.position().toPoint())
+                self._with_binding(lambda binding: self._drop(binding, path, point))
+        return True  # Never also deliver to Chromium's HTML drop handler.
+
+    def closeEvent(self, event):
+        self._invalidate()
+        self.closed.emit()
+        super().closeEvent(event)

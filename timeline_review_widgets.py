@@ -307,7 +307,6 @@ class TimelineStrip(QWidget):
         self.thumbnails = OrderedDict()
         self._task_regions = []
         self._dragging = False
-        self.setFixedHeight(170)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
         self.setAccessibleName("Review timeline; click or drag to scrub")

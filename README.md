@@ -7,6 +7,39 @@ beside the version number, for example `2h 30m left today`. It refreshes while
 ShotBox runs and when returning to the app, shows zero after 6 PM, and resets
 for the next day.
 
+## Job Boards (desktop pilot)
+
+Set `SHOTBOX_BOARDS_ENABLED=1` for the desktop process and enable the board route
+on the configured ShotBox server. Select a job, then **Toolbox → Open Job Board**.
+If you are already signed in to ShotBox in your default browser, choose **Open in browser**.
+This opens the original job URL there; it does not sign the embedded window in.
+For embedded boards, sign in to Django once per dashboard session. Reopening a
+board or opening another job on the same server reuses that in-memory login.
+Signing out, switching artist or server, or ending the dashboard discards it.
+Django still checks each job and action; the artist picker is not a web login.
+
+The main dashboard fetches artist profiles and sets a username for attribution;
+its per-client HTTP sessions are not authenticated Django browser sessions.
+There is no browser-to-desktop approval endpoint in the board login flow. The
+configured workstation uses plain HTTP on the LAN, so it cannot safely carry a
+new credential exchange. No browser cookie store is inspected. Without an
+existing embedded session, the first embedded sign-in is required.
+If the route is disabled or unreachable, fix the server and choose **Retry**.
+
+Embedded mode needs compatible PyQt6-WebEngine bindings, Qt WebEngine libraries,
+helper executable and resources. These are not required by the base installer.
+On supported Linux x86_64 use `sh setup_runtime.sh --with-boards`; see
+`LINUX_BOARDS_PACKAGING.md` for private qualification and promotion steps.
+Set `SHOTBOX_BOARD_PROJECT_ROOT` to the workstation's trusted local mapping of
+that backend's project parent (default: the mapped `Z:/PROJECTS`). The job
+folder comes only from the authenticated board snapshot, never the job title.
+Drop one existing in-job file onto the board to link it at the cursor. Use
+**Reveal on server** to select the file in the Linux file manager; if file
+selection is unavailable, ShotBox opens the containing folder, not the file.
+Unbound jobs, missing files and paths outside the bound folder cannot reveal.
+On unsupported platforms or without the bindings choose **Open in browser**; browser tabs and their sign-in
+sessions are managed by the browser, not closed by ShotBox.
+
 ## Artist profiles
 
 Start the updated backend before launching the desktop client. The picker lists active

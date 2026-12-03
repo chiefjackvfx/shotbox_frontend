@@ -43,8 +43,9 @@ def qualification_root():
 
 
 @temporary_cache_task
-def qualify_runtime(*, uv):
+def qualify_runtime(*, uv, boards=False):
     """Install the current requirements and persist honest, platform-local evidence."""
+    extra = setup.boards_requirements(setup.FRONTEND_ROOT) if boards else None
     root = qualification_root()
     root.mkdir(parents=True, exist_ok=True)
     if setup._linked_directory(root / "setup.lock"):
@@ -60,11 +61,15 @@ def qualify_runtime(*, uv):
         "acceptance": "Installation evidence only; see PYTHON313_QUALIFICATION.md for separate acceptance results.",
         "bootstrap_python": sys.version,
     }
+    if extra is not None:
+        report["boards_requirements_sha256"] = hashlib.sha256(extra.read_bytes()).hexdigest()
+        report["boards_startup_acceptance"] = "Not run: separately qualify the normal launcher, picker, main window, Toolbox and signed-in board."
     # Serialize installation and evidence capture, in addition to the migration lock.
     with setup.setup_lock(root), temporary_cache_lease():
         try:
             report["phase"] = "installation_and_imports"
-            python = setup.prepare_runtime(root, uv=uv, required_python=(3, 13), requirements=requirements)
+            python = setup.prepare_runtime(root, uv=uv, required_python=(3, 13), requirements=requirements,
+                                           **({"boards": True} if boards else {}))
             report["phase"] = "dependency_consistency"
             setup.run_setup_command([str(uv), "--no-config", "pip", "check", "--python", str(python)],
                                     root=root, environment=environment)

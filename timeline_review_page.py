@@ -142,6 +142,7 @@ class TimelineReviewPage(QWidget):
         self.center = QWidget()
         middle = QVBoxLayout(self.center)
         middle.setContentsMargins(0, 0, 0, 0)
+        middle.setSpacing(3)
         self.picture = ReviewPicture()
         middle.addWidget(self.picture, 1)
         transport = QHBoxLayout()
@@ -156,7 +157,7 @@ class TimelineReviewPage(QWidget):
         self.repeat_mode = QComboBox()
         self.repeat_mode.addItems(["Repeat", "Ping-pong"])
         transport.addWidget(self.repeat_mode)
-        self._button("Fullscreen", self.fullscreen, transport)
+        transport.addStretch()
         middle.addLayout(transport)
         versions = QHBoxLayout()
         self.current_label = QLabel("No shot selected")
@@ -170,7 +171,22 @@ class TimelineReviewPage(QWidget):
         versions.addWidget(self.zoom_label)
         self._button("Fit picture", self.picture.fit, versions)
         middle.addLayout(versions)
-        self.reference = ReferenceOverlay(self, middle)
+
+        def options_panel(title):
+            panel = QWidget()
+            layout = QVBoxLayout(panel)
+            layout.setContentsMargins(0, 0, 0, 0)
+            toggle = QPushButton(title)
+            toggle.setCheckable(True)
+            toggle.toggled.connect(panel.setVisible)
+            transport.addWidget(toggle)
+            middle.addWidget(panel)
+            panel.hide()
+            return layout
+
+        self.reference = ReferenceOverlay(self, options_panel("Reference controls"))
+        quality_panel = options_panel("Preview settings")
+        self._button("Fullscreen", self.fullscreen, transport)
         quality = QHBoxLayout()
         quality.addWidget(QLabel("Resolution"))
         self.resolution = QComboBox()
@@ -185,7 +201,7 @@ class TimelineReviewPage(QWidget):
         self.cache_label = QLabel("0 MB")
         quality.addWidget(self.cache_label, 1)
         self._button("Clear frame cache", self.clear_frame_cache, quality)
-        middle.addLayout(quality)
+        quality_panel.addLayout(quality)
         controls = QHBoxLayout()
         self.timecode = QLineEdit("00:00:00:00")
         self.timecode.setMaximumWidth(125)
@@ -207,7 +223,6 @@ class TimelineReviewPage(QWidget):
         middle.addLayout(controls)
         self.timeline_scroll = QScrollArea()
         self.timeline_scroll.setWidgetResizable(False)
-        self.timeline_scroll.setFixedHeight(195)
         self.timeline_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.strip = TimelineStrip()
         self.timeline_scroll.setWidget(self.strip)
@@ -409,6 +424,7 @@ class TimelineReviewPage(QWidget):
 
     def _toggle_tasks(self, checked):
         self.strip.show_tasks = checked
+        self._size_task_track()
         self.strip.update()
 
     def seek(self, frame):
@@ -1060,7 +1076,20 @@ class TimelineReviewPage(QWidget):
         cut.shot["preview"] = media
         self.select_task(cut, task)
 
+    def _size_task_track(self):
+        lanes = 0
+        if self.strip.show_tasks:
+            for cut in self.edit.cuts:
+                lanes = max(lanes, sum(not task.get("hidden") for task in cut.shot.get("tasks", [])))
+                if lanes >= 3:
+                    break
+        height = 100 + min(lanes, 3) * 18
+        self.strip.setFixedHeight(height)
+        self.timeline_scroll.setFixedHeight(height + self.timeline_scroll.horizontalScrollBar().sizeHint().height()
+                                            + 2 * self.timeline_scroll.frameWidth())
+
     def _render_comments(self, *_args):
+        self._size_task_track()
         scroll = self.comments.verticalScrollBar().value()
         content = QWidget()
         content.setObjectName("review_comment_content")

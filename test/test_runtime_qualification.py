@@ -78,3 +78,25 @@ def test_qualification_rejects_redirected_directory(frontend, tmp_path, part):
         qualification.qualify_runtime(uv="uv")
     assert not list(outside.iterdir())
     assert (frontend / "venv/production").read_text() == "Python 3.12"
+
+
+def test_boards_qualification_records_extra_without_claiming_startup(frontend, monkeypatch):
+    extra = frontend / 'requirements-boards-linux-x86_64.txt'
+    extra.write_text('PyQt6-WebEngine==6.11.0\nPyQt6-WebEngine-Qt6==6.11.2\n')
+    monkeypatch.setattr(setup, 'boards_requirements', lambda root: extra)
+    captured = []
+    def prepare(root, **kwargs):
+        captured.append(kwargs)
+        return Path(sys.executable)
+    monkeypatch.setattr(setup, 'prepare_runtime', prepare)
+    monkeypatch.setattr(setup, 'run_setup_command', lambda *a, **kw: None)
+    monkeypatch.setattr(qualification.subprocess, 'run', lambda *a, **kw:
+                        subprocess.CompletedProcess(a[0], 0, '{"packages": []}', ''))
+    report_path = qualification.qualify_runtime(uv='uv', boards=True)
+    report = json.loads(report_path.read_text())
+    assert captured[0]['boards'] is True
+    assert captured[0]['requirements'] == frontend / 'requirements.txt'
+    assert len(report['boards_requirements_sha256']) == 64
+    assert report['boards_startup_acceptance'].startswith('Not run:')
+    assert report['promotion_ready'] is False
+    assert (frontend / 'venv/production').read_text() == 'Python 3.12'

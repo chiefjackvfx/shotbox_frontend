@@ -442,3 +442,38 @@ def test_production_default_is_313_on_every_platform(root, monkeypatch, system):
 def test_shared_manifest_can_restore_312_for_rollback(root):
     (root / "runtime_python.txt").write_text("3.12\n")
     assert setup.default_python(root) == (3, 12)
+
+
+def test_boards_option_installs_matching_extra_with_base_requirements(root, commands, monkeypatch):
+    monkeypatch.setattr(setup.sys, 'platform', 'linux')
+    monkeypatch.setattr(setup.platform, 'machine', lambda: 'x86_64')
+    extra = root / 'requirements-boards-linux-x86_64.txt'
+    extra.write_text('PyQt6-WebEngine==6.11.0\nPyQt6-WebEngine-Qt6==6.11.2\n')
+    setup.prepare_runtime(root, uv='uv', inference=False, boards=True)
+    command = commands[-1][0]
+    assert command.count('--requirements') == 2
+    assert str(root / 'requirements.txt') in command
+    assert str(extra) in command
+
+
+@pytest.mark.parametrize('system,machine', [('win32', 'AMD64'), ('darwin', 'arm64'), ('linux', 'aarch64')])
+def test_boards_rejects_unqualified_platform_before_mutating(root, commands, monkeypatch, system, machine):
+    monkeypatch.setattr(setup.sys, 'platform', system)
+    monkeypatch.setattr(setup.platform, 'machine', lambda: machine)
+    with pytest.raises(RuntimeError, match='Linux x86_64'):
+        setup.prepare_runtime(root, uv='uv', boards=True)
+    assert commands == []
+    assert not (root / '.runtime').exists()
+
+
+def test_boards_probe_checks_imports_and_all_matching_qt_pins(root, monkeypatch):
+    captured = []
+    def run(command, **kwargs):
+        captured.append(command)
+        return subprocess.CompletedProcess(command, 0, '[]', '')
+    monkeypatch.setattr(setup.subprocess, 'run', run)
+    setup.verify_environment(root / 'python', root, {}, inference=False, boards=True)
+    modules, versions = json.loads(captured[0][-1])
+    assert 'PyQt6.QtWebEngineWidgets' in modules
+    assert versions == {'PyQt6': '6.11.0', 'PyQt6-Qt6': '6.11.2', 'PyQt6-sip': '13.13.0',
+                        'PyQt6-WebEngine': '6.11.0', 'PyQt6-WebEngine-Qt6': '6.11.2'}

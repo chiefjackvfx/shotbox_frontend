@@ -16,6 +16,7 @@ PYQT_FRONTEND_DIR = Path(__file__).resolve().parents[1]
 if str(PYQT_FRONTEND_DIR) not in sys.path:
     sys.path.insert(0, str(PYQT_FRONTEND_DIR))
 
+from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QApplication, QComboBox, QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget
 
 import filesIO
@@ -122,6 +123,9 @@ class FakeWorker:
 
 
 class FakeNukeDash(QWidget):
+    active_job_changed = pyqtSignal(dict)
+    jobs_data_updated = pyqtSignal(list)
+
     def __init__(self):
         super().__init__()
         self.lock_clear_preview_requested = DummySignal()
@@ -696,6 +700,29 @@ class MainWindowAssignmentBoardTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
+
+    def test_toolbox_board_tracks_host_selection_and_closes_on_unlink(self):
+        with mock.patch.dict(os.environ, SHOTBOX_BOARDS_ENABLED='1'), mock.patch.dict(
+                sys.modules, {'PyQt6.QtWebEngineWidgets': None}):
+            window = build_main_window(startup_tab=9, extra_settings={'server_url': 'http://127.0.0.1:1'})
+            self.addCleanup(window.page_timeline_review._media_pool.waitForDone)
+            self.addCleanup(window.close)
+            box = window.page_toolbox
+            dash = window.page_nukedash
+            tabs = window.tabs.count()
+            self.assertFalse(box.board_button.isEnabled())
+            dash._active_job_id = 42
+            dash._jobs_by_id = {42: {'id': 42, 'title': 'Alpha'}}
+            dash.jobs_data_updated.emit(list(dash._jobs_by_id.values()))
+            box.board_button.click()
+            self.assertIn('http://127.0.0.1:1/jobs/42/board/', box.board_windows)
+            self.assertEqual(window.tabs.count(), tabs)
+            dash._active_job_id = None
+            dash.jobs_data_updated.emit([])
+            self.assertFalse(box.board_button.isEnabled())
+            with mock.patch.object(http_help.DjangoAPI, 'set_current_user_by_id'):
+                window._on_settings_changed('django_username', None)
+            self.assertFalse(box.board_windows)
 
     def test_new_startup_choices_open_the_selected_page(self):
         for tab_id, attribute in ((7, "page_assignment_board"), (8, "page_importer"),

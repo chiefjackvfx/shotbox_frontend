@@ -1,0 +1,4 @@
+# Optional embedded Boards browser; install alongside requirements.txt.
+# These wheels match the existing desktop Qt pins; no base Qt upgrade.
+PyQt6-WebEngine==6.11.0
+PyQt6-WebEngine-Qt6==6.11.2
