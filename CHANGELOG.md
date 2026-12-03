@@ -10,9 +10,12 @@ All notable frontend publish changes should be documented in this file.
 
 ### Fixed
 
-- [2026-12-03 05:40:21 PM +00:00] Restore Google Images drag-and-drop in desktop boards.
+## 6.3.1 - 2026-12-03
 
-- [2026-12-03 05:39:27 PM +00:00] Launch Depth Pro with Shotbox’s shared Python environment.
+### Fixed
+
+- Restore Google Images drag-and-drop in desktop boards.
+- Launch Depth Pro with Shotbox’s shared Python environment.
 
 ## 6.3.0 - 2026-12-03
 
