@@ -6,49 +6,43 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
-- [2026-12-03 05:24:21 PM +00:00] Open single-shot depth renders from the Precomp menu.
-
-- [2026-12-03 04:57:54 PM +00:00] Manage shared models and download missing weights from Settings.
-
-- [2026-12-03 03:38:15 PM +00:00] Add Depth Pro 2 toolbox window.
-
-- [2026-12-03T14:26:27+00:00] Use selected ShotBox artist for anonymous board cursors.
-
-- [2026-12-03T14:25:42+00:00] Add job-following Boards tab alongside pinned Toolbox windows.
-
-- [2026-12-03T13:48:48+00:00] Name dropped workstation media before uploading in Boards.
-
-- [2026-12-03T12:33:04+00:00] Pair Toolbox Boards through an explicitly approved browser session.
-
-- [2026-12-02 06:03:56 PM +00:00] Add optional Linux WebEngine packaging and runtime qualification tests.
-- [2026-12-02 06:01:03 PM +00:00] Extract single native file drops with strict MIME validation tests.
-- [2026-12-02 06:06:28 PM +00:00] Reveal and place renders within authenticated job bindings.
-- [2026-12-02 05:27:51 PM +00:00] Open per-job Toolbox board windows with browser fallback.
-- [2026-12-02 05:27:51 PM +00:00] Test board sign-in, isolation, retry, and window cleanup.
-
 ### Changed
-
-- [2026-12-03 05:10:54 PM +00:00] Open linked board files’ containing folders from server buttons.
-
-- [2026-12-03 04:56:44 PM +00:00] Require Boards feature parity across web and frontend editors.
-
-- [2026-12-03 04:38:07 PM +00:00] Number depth EXRs from 1001 with four-digit padding.
-
-- [2026-12-03T12:11:03+00:00] Open Toolbox boards using singular job URLs.
-
-- [2026-12-02 05:37:03 PM +00:00] Enlarge review picture with collapsible controls and compact task lanes.
 
 ### Fixed
 
-- [2026-12-03 05:22:28 PM +00:00] Link mounted job files from studio LAN board sessions.
+## 6.3.0 - 2026-12-03
 
-- [2026-12-03 05:17:36 PM +00:00] Display online board images and open their source URLs.
+### Added
 
-- [2026-12-03T15:02:51+00:00] Restore browser image drops in both desktop board views.
+- Open single-shot depth renders from the Precomp menu.
+- Manage shared models and download missing weights from Settings.
+- Add Depth Pro 2 toolbox window.
+- Use selected ShotBox artist for anonymous board cursors.
+- Add job-following Boards tab alongside pinned Toolbox windows.
+- Name dropped workstation media before uploading in Boards.
+- Pair Toolbox Boards through an explicitly approved browser session.
+- Add optional Linux WebEngine packaging and runtime qualification tests.
+- Extract single native file drops with strict MIME validation tests.
+- Reveal and place renders within authenticated job bindings.
+- Open per-job Toolbox board windows with browser fallback.
+- Test board sign-in, isolation, retry, and window cleanup.
 
-- [2026-12-03 12:26:38 PM +00:00] Reuse standalone frameless controls in embedded Job Boards.
-- [2026-12-03T11:13:17+00:00] Reuse authenticated board sessions until logout or workspace switch.
-- [2026-12-02 06:07:53 PM +00:00] Dispose launcher QObjects before QApplication teardown; test clean process exit.
+### Changed
+
+- Open linked board files’ containing folders from server buttons.
+- Require Boards feature parity across web and frontend editors.
+- Number depth EXRs from 1001 with four-digit padding.
+- Open Toolbox boards using singular job URLs.
+- Enlarge review picture with collapsible controls and compact task lanes.
+
+### Fixed
+
+- Link mounted job files from studio LAN board sessions.
+- Display online board images and open their source URLs.
+- Restore browser image drops in both desktop board views.
+- Reuse standalone frameless controls in embedded Job Boards.
+- Reuse authenticated board sessions until logout or workspace switch.
+- Dispose launcher QObjects before QApplication teardown; test clean process exit.
 
 ## 6.2.6 - 2026-12-02
 
