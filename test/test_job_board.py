@@ -21,7 +21,7 @@ class Fixture(BaseHTTPRequestHandler):
         if getattr(self.server, "unavailable", False):
             self.send_error(404)
             return
-        if self.path == '/jobs/42/board/' and not self.headers.get('Cookie'):
+        if self.path == '/job/42/board/' and not self.headers.get('Cookie'):
             self.send_response(302)
             self.send_header('Location', '/login/')
             self.end_headers()
@@ -41,7 +41,7 @@ class Fixture(BaseHTTPRequestHandler):
             return
         self.send_response(303)
         self.send_header('Set-Cookie', 'sessionid=fixture; Path=/; HttpOnly')
-        self.send_header('Location', '/jobs/42/board/')
+        self.send_header('Location', '/job/42/board/')
         self.end_headers()
 
     def log_message(self, *args):
@@ -93,8 +93,8 @@ class Boards(unittest.TestCase):
         view = win.findChild(QWebEngineView)
         self.wait(lambda: view.url().path() == '/login/' and view.title() == 'Fixture')
         view.page().runJavaScript("document.querySelector('button').click()")
-        self.wait(lambda: view.url().path() == '/jobs/42/board/')
-        self.assertEqual(self.server.paths.count('/jobs/42/board/'), 2)
+        self.wait(lambda: view.url().path() == '/job/42/board/')
+        self.assertEqual(self.server.paths.count('/job/42/board/'), 2)
         self.assertTrue(view.page().profile().isOffTheRecord())
         self.wait(lambda: view.title() == 'Fixture')
         view.page().runJavaScript("const f=document.querySelector('form'); f.action='/logout/'; f.submit()")
@@ -112,7 +112,7 @@ class Boards(unittest.TestCase):
         self.job = {'id': 9, 'title': 'Beta'}
         self.click()
         _, b = self.box.board_windows.values()
-        self.wait(lambda: '/jobs/9/board/' in self.server.paths)
+        self.wait(lambda: '/job/9/board/' in self.server.paths)
         self.wait(lambda: a.findChild(QWebEngineView).url().path() == '/login/')
         b.close()
         self.assertEqual(list(self.box.board_windows.values()), [a])
@@ -122,6 +122,22 @@ class Boards(unittest.TestCase):
         a.findChild(QWebEngineView).setUrl(QUrl(self.base + '/logout/'))
         self.wait(lambda: not self.box.board_windows)
         self.assertTrue(self.box.isVisible())
+
+    @unittest.skipUnless(QWebEngineView, 'optional WebEngine not installed')
+    def test_tab_logout_revokes_both_views(self):
+        from PyQt6.QtWidgets import QTabWidget
+        self.start_toolbox()
+        tabs = QTabWidget()
+        self.addCleanup(tabs.close)
+        tabs.addTab(self.box, 'Toolbox')
+        tab = self.box.create_boards_tab(tabs)
+        self.box.board_button.click()
+        tabs.setCurrentWidget(tab)
+        view = tab.editor.view
+        self.wait(lambda: view.title() == 'Fixture')
+        view.page().runJavaScript("const f=document.querySelector('form'); f.action='/logout/'; f.submit()")
+        self.wait(lambda: tab.editor is None and not self.box.board_windows)
+        self.assertFalse(self.box._board_sessions._profiles)
 
     def test_gate_and_unsafe_settings(self):
         self.start_toolbox()
@@ -140,7 +156,7 @@ class Boards(unittest.TestCase):
         win, = self.box.board_windows.values()
         with patch('PyQt6.QtGui.QDesktopServices.openUrl', return_value=True) as opened:
             QTest.mouseClick(win.findChild(QPushButton, 'open_browser'), Qt.MouseButton.LeftButton)
-        self.assertEqual(opened.call_args.args[0].toString(), self.base + '/jobs/42/board/')
+        self.assertEqual(opened.call_args.args[0].toString(), self.base + '/job/42/board/')
         self.box.close_tools()
         self.assertFalse(self.box.board_windows)
 
@@ -167,7 +183,7 @@ class Boards(unittest.TestCase):
             # An invalid helper can terminate the process if a view is constructed.
             with patch('PyQt6.QtWebEngineWidgets.QWebEngineView', side_effect=AssertionError('unsafe start')):
                 from job_board import BoardWindow
-                win = BoardWindow(None, QUrl(self.base + '/jobs/42/board/'), 'Fixture')
+                win = BoardWindow(None, QUrl(self.base + '/job/42/board/'), 'Fixture')
         self.addCleanup(win.close)
         self.assertIn('Open in browser', win.status.text())
 

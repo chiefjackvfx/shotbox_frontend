@@ -6,6 +6,14 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
+- [2026-12-03T14:26:27+00:00] Use selected ShotBox artist for anonymous board cursors.
+
+- [2026-12-03T14:25:42+00:00] Add job-following Boards tab alongside pinned Toolbox windows.
+
+- [2026-12-03T13:48:48+00:00] Name dropped workstation media before uploading in Boards.
+
+- [2026-12-03T12:33:04+00:00] Pair Toolbox Boards through an explicitly approved browser session.
+
 - [2026-12-02 06:03:56 PM +00:00] Add optional Linux WebEngine packaging and runtime qualification tests.
 - [2026-12-02 06:01:03 PM +00:00] Extract single native file drops with strict MIME validation tests.
 - [2026-12-02 06:06:28 PM +00:00] Reveal and place renders within authenticated job bindings.
@@ -14,10 +22,15 @@ All notable frontend publish changes should be documented in this file.
 
 ### Changed
 
+- [2026-12-03T12:11:03+00:00] Open Toolbox boards using singular job URLs.
+
 - [2026-12-02 05:37:03 PM +00:00] Enlarge review picture with collapsible controls and compact task lanes.
 
 ### Fixed
 
+- [2026-12-03T15:02:51+00:00] Restore browser image drops in both desktop board views.
+
+- [2026-12-03 12:26:38 PM +00:00] Reuse standalone frameless controls in embedded Job Boards.
 - [2026-12-03T11:13:17+00:00] Reuse authenticated board sessions until logout or workspace switch.
 - [2026-12-02 06:07:53 PM +00:00] Dispose launcher QObjects before QApplication teardown; test clean process exit.
 

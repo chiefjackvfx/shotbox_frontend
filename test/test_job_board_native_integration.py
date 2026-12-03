@@ -73,7 +73,7 @@ ISOLATED = os.environ.get('SHOTBOX_NATIVE_TEST_ISOLATED') == '1'
 if ISOLATED:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from PyQt6.QtCore import QCoreApplication, QEvent, QMimeData, QObject, QPoint, QPointF, Qt, QUrl, pyqtSlot
-    from PyQt6.QtGui import QDesktopServices, QDragEnterEvent, QDropEvent
+    from PyQt6.QtGui import QDesktopServices, QDragEnterEvent, QDragMoveEvent, QDropEvent
     from PyQt6.QtTest import QTest
     from PyQt6.QtWidgets import QApplication
     from PyQt6.QtWebEngineWidgets import QWebEngineView
@@ -96,10 +96,26 @@ class FixtureHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.server.requests.append(self.path)
-        if self.path == '/jobs/42/board/snapshot/':
+        if self.path == '/job/42/board/snapshot/':
             body = json.dumps({'job_root_relative': self.server.root_relative,
                                'cards': [], 'edges': [], 'revision': 0}).encode()
             status, kind = self.server.snapshot_status, 'application/json'
+        elif getattr(self.server, 'upload_fixture', False):
+            boards = Path(__file__).resolve().parents[2] / 'shotbox_backend/boards'
+            body = ('''<!doctype html><button id="import-media">Import</button><input name="csrfmiddlewaretoken">
+              <main><div id="canvas" style="height:600px"></div></main>''' +
+                    (boards/'templates/boards/media_picker.html').read_text() + '<script>' +
+                    (boards/'static/boards/media.js').read_text() + '''
+              window.posts=[]; window.fixtureReady=true;
+              const canvas=document.querySelector('#canvas');
+              canvas.ondragover=e=>e.preventDefault();
+              const media=initBoardMedia({canvas,notice:()=>{},refresh:async()=>{},revision:()=>0,
+                editorWrite:async(path,{body})=>{
+                  const q=new URL(path,location.href).searchParams;
+                  posts.push([q.get('upload_name'),q.get('append_uuid'),await body.text()]);
+                  if(posts.length===1)throw Error('Name taken');
+                }});media.enable(true,'fixture-a');</script>''').encode()
+            status, kind = 200, 'text/html'
         else:
             body = b'''<!doctype html><html><body style="margin:0">
 <a id="reveal" style="display:block;width:600px;height:100px"
@@ -183,7 +199,7 @@ class NativeBoardIntegration(unittest.TestCase):
         return result[0]
 
     def open_board(self):
-        self.window = job_board.BoardWindow(None, QUrl(self.base + '/jobs/42/board/'), 'Fixture')
+        self.window = job_board.BoardWindow(None, QUrl(self.base + '/job/42/board/'), 'Fixture')
         self.view = self.window.findChild(QWebEngineView)
         self.assertIsNotNone(self.view, 'Real QWebEngineView required')
         self.window.show()
@@ -220,18 +236,41 @@ class NativeBoardIntegration(unittest.TestCase):
         enter = QDragEnterEvent(position, Qt.DropAction.CopyAction, mime,
                                 Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
         QApplication.sendEvent(target, enter)
+        QTest.qWait(80)
+        move = QDragMoveEvent(position, Qt.DropAction.CopyAction, mime,
+                              Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        QApplication.sendEvent(target, move)
+        QTest.qWait(120)
         drop = QDropEvent(QPointF(position), Qt.DropAction.CopyAction, mime,
                          Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
         QApplication.sendEvent(target, drop)
         QTest.qWait(400)
         return enter.isAccepted(), drop.isAccepted(), self.js('window.nativeDrops')
 
+    def test_local_drop_names_and_retries_same_source(self):
+        server = self.servers[0]
+        server.upload_fixture = True
+        self.addCleanup(setattr, server, 'upload_fixture', False)
+        source = self.project.parent / 'local.v2.png'
+        source.write_bytes(b'unchanged')
+        self.open_board()
+        self.drop(source)
+        self.wait(lambda: self.js("document.querySelector('#media-picker').open"), 'Native local drop did not open naming prompt')
+        self.assertEqual(self.js("document.querySelector('#upload-stem').value"), 'local.v2')
+        self.assertTrue(self.js("document.querySelector('#append-uuid').checked"))
+        self.js("document.querySelector('#upload-media').click()")
+        self.wait(lambda: self.js("document.querySelector('#media-message').textContent==='Name taken'"), 'Collision missing')
+        self.js("document.querySelector('#upload-stem').value='renamed'; document.querySelector('#append-uuid').click();document.querySelector('#upload-media').click()")
+        self.wait(lambda: not self.js("document.querySelector('#media-picker').open"), 'Retry failed')
+        self.assertEqual(self.js('posts'), [['local.v2','1','unchanged'],['renamed','0','unchanged']])
+        self.assertEqual(source.read_bytes(), b'unchanged')
+
     def test_trusted_click_reveals_decoded_job_file_exactly_once(self):
         self.open_board()
         self.click_reveal()
         self.assertEqual(self.reveal.call_count, 1, 'Trusted headed link must reveal once')
         self.assertEqual(Path(self.reveal.call_args.args[0]), self.file)
-        self.assertIn('/jobs/42/board/snapshot/', self.servers[0].requests)
+        self.assertIn('/job/42/board/snapshot/', self.servers[0].requests)
 
     def test_native_focus_proxy_drop_calls_javascript_exactly_once(self):
         self.open_board()
@@ -240,7 +279,7 @@ class NativeBoardIntegration(unittest.TestCase):
         self.assertTrue(entered, 'Native drag enter must accept an authorized file')
         self.assertTrue(dropped, 'Native drop must accept an authorized file')
         self.reveal.assert_not_called()
-        self.assertIn('/jobs/42/board/snapshot/', self.servers[0].requests)
+        self.assertIn('/job/42/board/snapshot/', self.servers[0].requests)
 
     def assert_blocked(self, relative='plates/hello # world.exr', path=None):
         self.click_reveal(relative)
@@ -252,7 +291,7 @@ class NativeBoardIntegration(unittest.TestCase):
         self.servers[0].snapshot_status = 403
         self.open_board()
         self.assert_blocked()
-        self.assertIn('/jobs/42/board/snapshot/', self.servers[0].requests)
+        self.assertIn('/job/42/board/snapshot/', self.servers[0].requests)
 
     def test_other_page_cannot_reuse_board_authority(self):
         self.open_board()
@@ -261,13 +300,13 @@ class NativeBoardIntegration(unittest.TestCase):
 
     def test_other_origin_cannot_reuse_board_authority(self):
         self.open_board()
-        loaded = self.navigate(self.other + '/jobs/42/board/', allow_rejected=True)
+        loaded = self.navigate(self.other + '/job/42/board/', allow_rejected=True)
         if loaded:
             self.assert_blocked()
         else:
             # Rejecting cross-origin navigation outright is also secure.
             self.assertEqual(self.servers[1].requests, [])
-            self.assertEqual(self.view.url().toString(), self.base + '/jobs/42/board/')
+            self.assertEqual(self.view.url().toString(), self.base + '/job/42/board/')
             self.reveal.assert_not_called()
             self.assertEqual(self.js('window.nativeDrops'), [])
 
@@ -282,7 +321,7 @@ class NativeBoardIntegration(unittest.TestCase):
         self.servers[0].root_relative = '../'
         self.open_board()
         self.assert_blocked()
-        self.assertIn('/jobs/42/board/snapshot/', self.servers[0].requests)
+        self.assertIn('/job/42/board/snapshot/', self.servers[0].requests)
 
 
 if __name__ == '__main__':

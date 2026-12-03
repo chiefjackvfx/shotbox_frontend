@@ -262,6 +262,9 @@ class MainWindow(QMainWindow):
                                         lambda: self._settings_manager.get('server_url', ''))
         self.page_nukedash.active_job_changed.connect(self.page_toolbox.refresh_job_board)
         self.page_nukedash.jobs_data_updated.connect(self.page_toolbox.refresh_job_board)
+        from job_board import boards_enabled
+        if boards_enabled():
+            self.page_boards = self.page_toolbox.create_boards_tab(self.tabs)
         self.tabs.addTab(self.page_toolbox, 'Toolbox')
 
         # Settings page (keep at the end)

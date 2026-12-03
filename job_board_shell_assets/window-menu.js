@@ -1,0 +1,93 @@
+function installWindowMenu(url, token, supportsThrough) {
+  if (location.href !== url || window !== top) return;
+  const menu = document.querySelector('#webDrop');
+  const board = document.querySelector('#board');
+  const header = document.querySelector('body > header');
+  const controls = header?.querySelector('#windowControls');
+  const title = header?.querySelector('#boardTitle');
+  if (!menu || !board || !controls || !title) return;
+
+  const style = document.createElement('style');
+  style.textContent = `html.board-glass, html.board-glass body, html.board-glass #board {background:transparent}
+    html.board-ui-hidden body > :is(header,footer), html.board-ui-hidden :is(#empty,#marquee,.peer-cursor,.embed-badge,#world .resize) {display:none}
+    html.board-ui-hidden :is(.item.selected,#board:focus-visible) {outline:none}
+    html.board-through body > header {inset:0 0 auto}
+    #windowControls button {width:30px; height:26px; padding:0; background:transparent; border:0; font:16px/1 system-ui}
+    #windowControls button:hover, #windowControls button[aria-pressed=true] {background:#443732;color:#ffba99}
+    #windowControls .resume-input {width:auto;padding:0 8px;font-size:12px}
+    #webDrop > .window-option {display:none}
+    .board-popup .window-option[aria-checked=true]::after {content:'✓'}
+    #boardTitle {cursor:move}`;
+  document.head.append(style);
+  const send = (event,key) => {
+    if (event.isTrusted && location.href === url) prompt(token,key);
+  };
+  const options = [];
+  function button(parent,key,label,text=label) {
+    const b = document.createElement('button');
+    b.type='button'; b.title=label; b.setAttribute('aria-label',label); b.textContent=text;
+    if (parent === menu) {
+      b.className='window-option'; b.setAttribute('role','menuitemcheckbox');
+    }
+    b.onclick = event => {
+      send(event,key);
+      if (parent === menu || event.detail > 0) board.focus({preventScroll:true});
+    };
+    parent.append(b);
+    if (['glass','top','through','hide_ui'].includes(key)) options.push([b,key,parent===menu?'aria-checked':'aria-pressed']);
+    return b;
+  }
+  button(menu,'hide_ui','Hide UI (reference view)');
+  button(menu,'top','Always on top');
+  button(menu,'glass','Transparent background');
+  const menuMax = button(menu,'maximize','Maximize');
+  for (const b of [menuMax, button(menu,'minimize','Minimize')]) {
+    b.dataset.section='window'; b.setAttribute('role','menuitem');
+  }
+  let resume;
+  if (supportsThrough) {
+    button(menu,'through','Click-through');
+    resume = button(controls,'through','Click-through','Resume editing');
+    resume.className='resume-input'; resume.hidden=true;
+    // Use the revealed height, not bottom: the hover strip rests off-screen.
+    const report = () => prompt(token,'header:'+Math.ceil(header.getBoundingClientRect().height*devicePixelRatio));
+    new ResizeObserver(report).observe(header); window.addEventListener('resize',report);
+  }
+  button(controls,'top','Always on top','⚲');
+  button(controls,'minimize','Minimize','−');
+  const max = button(controls,'maximize','Maximize','□');
+  button(controls,'close','Close','×');
+  title.addEventListener('pointerdown',e => {
+    if (e.isPrimary && e.button===0) { e.preventDefault(); send(e,'move'); }
+  });
+  // Catch only the outside four pixels. No overlay intercepts board gestures
+  // or occludes the header's CSS hover target.
+  const edgeAt = e => {
+    if (document.documentElement.matches('.board-maximized,.board-ui-hidden,.board-through') || document.querySelector('dialog[open]')) return '';
+    return (e.clientY < 4 ? 'n' : e.clientY >= innerHeight-4 ? 's' : '') +
+           (e.clientX < 4 ? 'w' : e.clientX >= innerWidth-4 ? 'e' : '');
+  };
+  window.addEventListener('pointermove', e => {
+    const dir=edgeAt(e);
+    if (dir) document.documentElement.style.setProperty('--native-edge',dir+'-resize');
+    document.documentElement.classList.toggle('native-edge',Boolean(dir));
+  },true);
+  style.textContent += 'html.native-edge,html.native-edge * {cursor:var(--native-edge)!important}';
+  window.addEventListener('pointerdown', e => {
+    const dir=edgeAt(e);
+    if (!dir || !e.isPrimary || e.button !== 0) return;
+    e.preventDefault(); e.stopImmediatePropagation(); send(e,'resize:'+dir);
+  },true);
+  globalThis.updateWindowMenu = state => {
+    const html=document.documentElement;
+    html.classList.toggle('board-ui-hidden',state.hide_ui);
+    html.classList.toggle('board-glass',state.glass);
+    html.classList.toggle('board-through',state.through);
+    html.classList.toggle('board-maximized',state.maximized);
+    if (resume) resume.hidden=!state.through;
+    max.title=state.maximized?'Restore':'Maximize'; max.setAttribute('aria-label',max.title);
+    menuMax.title=menuMax.textContent=max.title; menuMax.setAttribute('aria-label',max.title);
+    max.textContent=state.maximized?'❐':'□';
+    for (const [b,key,attr] of options) b.setAttribute(attr,String(state[key]));
+  };
+}

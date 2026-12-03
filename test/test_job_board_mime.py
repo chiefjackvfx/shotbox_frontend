@@ -50,6 +50,17 @@ class DropFileTests(unittest.TestCase):
             with self.subTest(urls=urls):
                 self.assertIsNone(drop_file(self.mime(*urls)))
 
+    def test_web_drag_can_pass_to_renderer_without_granting_local_files(self):
+        from job_board_mime import renderer_web_drop
+        for url in ('https://example.org/reference.png', 'data:image/png;base64,AA=='):
+            mime = self.mime(QUrl(url))
+            mime.setHtml('<img>')
+            self.assertTrue(renderer_web_drop(mime))
+            mime.setUrls([QUrl(url), QUrl.fromLocalFile(str(self.file))])
+            self.assertFalse(renderer_web_drop(mime))
+        self.assertFalse(renderer_web_drop(self.mime(QUrl('shotbox-reveal:/file.png'))))
+        self.assertFalse(renderer_web_drop(self.mime(QUrl.fromLocalFile(str(self.file)))))
+
     def test_reject_traversal_query_fragment_and_controls(self):
         uri = QUrl.fromLocalFile(str(self.file)).toString(QUrl.ComponentFormattingOption.FullyEncoded)
         for value in [uri + "?x=1", uri + "#fragment",

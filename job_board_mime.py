@@ -10,6 +10,14 @@ from PyQt6.QtCore import QMimeData
 from path_mapping import convert_path
 
 
+def renderer_web_drop(mime: QMimeData) -> bool:
+    """Leave web references to WebEngine, never mixed local/project URLs."""
+    if mime.hasFormat('text/uri-list'):
+        urls = mime.urls()
+        return bool(urls) and all(u.isValid() and u.scheme() in ('http', 'https', 'data', 'blob') for u in urls)
+    return mime.hasHtml() or mime.hasFormat('text/x-moz-url')
+
+
 def drop_file(mime: QMimeData) -> Path | None:
     """Return an absolute regular-file path, or None for unsupported drops.
 
@@ -17,18 +25,26 @@ def drop_file(mime: QMimeData) -> Path | None:
     sequence expansion, task lookup, or serialized Python/Qt object is opened.
     This extracts a path only; callers still enforce their job access policy.
     """
-    if not mime.hasFormat("text/uri-list"):
-        return None
-    data = mime.data("text/uri-list")
+    files = drop_files(mime)
+    return files[0] if len(files) == 1 else None
+
+
+def drop_files(mime: QMimeData) -> list[Path]:
+    """Validate the entire URI selection before handing any files to Chromium."""
+    if not mime.hasFormat('text/uri-list'):
+        return []
+    data = mime.data('text/uri-list')
     if data.size() > 65536:
-        return None
-    # Count raw entries too: Qt can silently discard malformed URL entries.
-    entries = [line for line in bytes(data).splitlines()
-               if line and not line.startswith(b"#")]
+        return []
+    entries = [line for line in bytes(data).splitlines() if line and not line.startswith(b'#')]
     urls = mime.urls()
-    if len(entries) != 1 or len(urls) != 1:
-        return None
-    url = urls[0]
+    if not 0 < len(entries) == len(urls) <= 256:
+        return []
+    paths = [_local_path(url) for url in urls]
+    return paths if all(paths) else []
+
+
+def _local_path(url):
     if (not url.isValid() or not url.isLocalFile() or url.authority()
             or url.hasQuery() or url.hasFragment()):
         return None

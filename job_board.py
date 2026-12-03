@@ -62,7 +62,7 @@ def board_url(server, job):
             or base.scheme() not in ('http', 'https') or '@' in base.authority()
             or base.hasQuery() or base.hasFragment()):
         return None
-    base.setPath(f"{base.path().rstrip('/')}/jobs/{pk}/board/")
+    base.setPath(f"{base.path().rstrip('/')}/job/{pk}/board/")
     return base
 
 
@@ -89,13 +89,15 @@ class _RevealBridge(QObject):
         self.requested.emit(href)
 
 
-def _install_reveal(page, url, callback):
+def _install_reveal(page, url, callback, shell):
     from PyQt6.QtWebChannel import QWebChannel
     from PyQt6.QtWebEngineCore import QWebEngineScript
     channel = QWebChannel(page)
     bridge = _RevealBridge(channel)
     bridge.requested.connect(callback)
     channel.registerObject('board', bridge)
+    if shell is not None:
+        channel.registerObject('windowShell', shell)
     page.setWebChannel(channel, 1)
     library = QFile(':/qtwebchannel/qwebchannel.js')
     if not library.open(QIODevice.OpenModeFlag.ReadOnly):
@@ -106,7 +108,9 @@ def _install_reveal(page, url, callback):
     script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentReady)
     href = json.dumps(bytes(url.toEncoded()).decode('ascii'))
     script.setSourceCode(bytes(library.readAll()).decode() + f"""
-        if (location.href === {href}) new QWebChannel(qt.webChannelTransport, channel => {{
+        if (location.href === {href}) globalThis.boardShellReady = new Promise(resolve =>
+          new QWebChannel(qt.webChannelTransport, channel => {{
+          resolve(channel.objects.windowShell);
           document.addEventListener('click', e => {{
             const a = e.target.closest?.('a[href]');
             if (a?.protocol !== 'shotbox-reveal:') return;
@@ -114,7 +118,7 @@ def _install_reveal(page, url, callback):
             if (e.isTrusted && e.button === 0 && location.href === {href})
               channel.objects.board.link(a.href);
           }}, true);
-        }});
+        }}));
     """)
     page.scripts().insert(script)
 
@@ -123,14 +127,18 @@ class BoardWindow(QWidget):
     closed = pyqtSignal()
     logged_out = pyqtSignal()
 
-    def __init__(self, parent, url, title, sessions=None):
-        super().__init__(parent, Qt.WindowType.Window)
+    def __init__(self, parent, url, title, sessions=None, *, embedded=False, artist_username=None):
+        super().__init__(parent, Qt.WindowType.Widget if embedded else Qt.WindowType.Window)
         self.setWindowTitle(f"Job Board — {title}")
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.resize(1000, 700)
+        self.resize(1200, 800)
         layout = QVBoxLayout(self)
-        toolbar = QHBoxLayout()
-        layout.addLayout(toolbar)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        recovery = QWidget(self)
+        recovery.setAutoFillBackground(True)
+        toolbar = QHBoxLayout(recovery)
+        layout.addWidget(recovery)
         self.status = QLabel()
         toolbar.addWidget(self.status, 1)
         self.retry = QPushButton('Retry')
@@ -141,11 +149,12 @@ class BoardWindow(QWidget):
         browser.setObjectName('open_browser')
         browser.clicked.connect(lambda: self._open_browser(url))
         toolbar.addWidget(browser)
-        pin = QPushButton('Always on top')
-        pin.setObjectName('pin_board')
-        pin.setCheckable(True)
-        pin.toggled.connect(self._set_pinned)
-        toolbar.addWidget(pin)
+        if not embedded:
+            pin = QPushButton('Always on top')
+            pin.setObjectName('pin_board')
+            pin.setCheckable(True)
+            pin.toggled.connect(self._set_pinned)
+            toolbar.addWidget(pin)
         self.view = None
         self._epoch = 0
         self._board = url
@@ -166,14 +175,35 @@ class BoardWindow(QWidget):
             return
         view = QWebEngineView(self)
         view.setPage((sessions or BoardSessions()).page(url, view))
+        if isinstance(artist_username, str) and artist_username and '@' not in artist_username:
+            # A top-level document hint, never a navigation parameter or header.
+            import ipaddress
+            from PyQt6.QtWebEngineCore import QWebEngineScript
+            try:
+                ipaddress.ip_address(artist_username)
+            except ValueError:
+                hint = QWebEngineScript()
+                hint.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
+                hint.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
+                hint.setRunsOnSubFrames(False)
+                href = json.dumps(bytes(url.toEncoded()).decode('ascii'))
+                hint.setSourceCode(f'if (location.href === {href}) window.shotboxCursorArtist = '
+                                   + json.dumps(artist_username[:32]) + ';')
+                view.page().scripts().insert(hint)
         self.view = view
-        _install_reveal(view.page(), url, self._reveal_link)
+        self.shell = None
+        if not embedded:
+            from job_board_shell import JobBoardShell
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+            self.shell = JobBoardShell(self, url, recovery)
+        view.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
+        _install_reveal(view.page(), url, self._reveal_link, self.shell)
         view.settings().setUnknownUrlSchemePolicy(
             QWebEngineSettings.UnknownUrlSchemePolicy.DisallowUnknownUrlSchemes)
         self._projects = Path(convert_path(os.environ.get('SHOTBOX_BOARD_PROJECT_ROOT', PROJECTS_DRIVE_ROOT)))
         QApplication.instance().installEventFilter(self)
         view.urlChanged.connect(self._invalidate)
-        layout.addWidget(view)
+        layout.addWidget(view, 1)
         logout_url = url.resolved(QUrl('../../../logout/'))
         self._logout_requested = False
         view.page().navigationRequested.connect(
@@ -219,7 +249,7 @@ class BoardWindow(QWidget):
     def _invalidate(self, *_):
         self._epoch += 1
 
-    def _with_binding(self, action):
+    def _with_binding(self, action, unavailable=None):
         """Read a fresh snapshot in an isolated JS world using this profile's session."""
         view, epoch = self.view, self._epoch
         def current():
@@ -248,6 +278,8 @@ class BoardWindow(QWidget):
                     QTimer.singleShot(50, lambda: poll(remaining - 1))
                 elif isinstance(value, str):
                     action(value)
+                elif unavailable:
+                    unavailable()
             view.page().runJavaScript(
                 f'(() => {{const v=globalThis[{key}];delete globalThis[{key}];return v}})()', 1, result)
         poll(100)
@@ -262,16 +294,23 @@ class BoardWindow(QWidget):
         if path is not None:
             reveal_file(path)
 
+    def _drop_notice(self, reason):
+        # The pop-out hides the Qt toolbar. Show the reason on the board itself.
+        if self.view.url() == self._board:
+            href = json.dumps(bytes(self._board.toEncoded()).decode('ascii'))
+            self.view.page().runJavaScript(f'if(location.href === {href} && typeof notice === "function") notice({json.dumps(reason)})')
+        self.status.setText(reason)
+
     def _drop(self, binding, path, point):
         if not _relative(binding) or '/' in binding:
-            return
+            return self._drop_notice('No usable job folder is bound to this board.')
         try:
             root = self._projects.resolve(strict=True) / binding
             relative = path.resolve(strict=True).relative_to(root).as_posix()
         except (ValueError, RuntimeError, OSError):
-            return
+            return self._drop_notice('Cannot link this file: it must be inside this board’s bound job folder.')
         if bound_file(self._projects, binding, relative) is None:
-            return
+            return self._drop_notice("Cannot link this file: check the job mount and file location.")
         zoom = self.view.zoomFactor()
         args = json.dumps([relative, point.x()/zoom, point.y()/zoom])
         href = json.dumps(bytes(self._board.toEncoded()).decode('ascii'))
@@ -289,16 +328,39 @@ class BoardWindow(QWidget):
         view = self.view
         if not isinstance(target, QWidget) or not view or (target != view and not view.isAncestorOf(target)):
             return False
-        from job_board_mime import drop_file
-        path = drop_file(event.mimeData()) if view.url() == self._board else None
-        if path is None or not event.possibleActions() & Qt.DropAction.CopyAction:
+        from job_board_mime import drop_files, renderer_web_drop
+        mime = event.mimeData()
+        if view.url() != self._board:
+            event.ignore()
+            return True
+        if renderer_web_drop(mime):
+            return False
+        paths = drop_files(mime)
+        reason = None
+        if not paths:
+            reason = 'No readable local file was offered. Drag a file from Files or use Import media.'
+        elif not event.possibleActions() & Qt.DropAction.CopyAction:
+            reason = 'This board requires a copy. Hold Ctrl while dragging from Files.'
+        elif all(p.suffix.lower() in {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.mp4', '.webm', '.mov'}
+                 and not p.is_relative_to(self._projects.resolve())
+                 and not Path(convert_path(u.toLocalFile())).is_relative_to(self._projects)
+                 for p, u in zip(paths, mime.urls())) and not mime.hasHtml():
+            return False  # Chromium grants only user-dropped Files; never pass paths to JS.
+        elif len(paths) != 1:
+            reason = 'Project files must be linked one at a time from the bound job folder.'
+        elif mime.hasHtml() and not paths[0].is_relative_to(self._projects.resolve()):
+            reason = 'Ambiguous file and HTML drop. Use Import media to choose the file.'
+        if reason:
+            if kind == QEvent.Type.DragEnter:
+                self._drop_notice(reason)
             event.ignore()
         else:
             event.setDropAction(Qt.DropAction.CopyAction)
             event.accept()
             if kind == QEvent.Type.Drop:
                 point = target.mapTo(view, event.position().toPoint())
-                self._with_binding(lambda binding: self._drop(binding, path, point))
+                self._with_binding(lambda binding: self._drop(binding, paths[0], point),
+                                   lambda: self._drop_notice('Cannot link a project file: sign in with job access and check the board’s folder binding.'))
         return True  # Never also deliver to Chromium's HTML drop handler.
 
     def closeEvent(self, event):

@@ -17,7 +17,7 @@ if str(PYQT_FRONTEND_DIR) not in sys.path:
     sys.path.insert(0, str(PYQT_FRONTEND_DIR))
 
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QApplication, QComboBox, QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QApplication, QComboBox, QPushButton, QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget
 
 import filesIO
 import http_help
@@ -710,15 +710,28 @@ class MainWindowAssignmentBoardTests(unittest.TestCase):
             box = window.page_toolbox
             dash = window.page_nukedash
             tabs = window.tabs.count()
+            self.assertIn('Boards', [window.tabs.tabText(i) for i in range(tabs)])
+            self.assertIs(window.tabs.currentWidget(), box)
             self.assertFalse(box.board_button.isEnabled())
             dash._active_job_id = 42
             dash._jobs_by_id = {42: {'id': 42, 'title': 'Alpha'}}
             dash.jobs_data_updated.emit(list(dash._jobs_by_id.values()))
+            self.assertIsNone(window.page_boards.editor)
             box.board_button.click()
-            self.assertIn('http://127.0.0.1:1/jobs/42/board/', box.board_windows)
+            window.tabs.setCurrentWidget(window.page_boards)
+            editor = window.page_boards.editor
+            self.assertIsNone(editor.view)
+            self.assertIn('Open in browser', editor.status.text())
+            self.assertFalse(editor.isWindow())
+            with mock.patch('PyQt6.QtGui.QDesktopServices.openUrl', return_value=True) as launch:
+                editor.findChild(QPushButton, 'open_browser').click()
+                self.assertEqual(launch.call_args.args[0].toString(), 'http://127.0.0.1:1/job/42/board/')
+            self.assertIn('http://127.0.0.1:1/job/42/board/', box.board_windows)
             self.assertEqual(window.tabs.count(), tabs)
             dash._active_job_id = None
             dash.jobs_data_updated.emit([])
+            self.assertIsNone(window.page_boards.editor)
+            self.assertTrue(box.board_windows)
             self.assertFalse(box.board_button.isEnabled())
             with mock.patch.object(http_help.DjangoAPI, 'set_current_user_by_id'):
                 window._on_settings_changed('django_username', None)

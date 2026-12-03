@@ -39,6 +39,38 @@ def _connect_to_resolve():
     return resolve, None
 
 
+class BoardsTab(QWidget):
+    def __init__(self, tabs, toolbox):
+        super().__init__(tabs)
+        self.tabs, self.toolbox = tabs, toolbox
+        self.editor = None
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.message = QLabel('Select a job on a configured ShotBox server.')
+        self.message.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.message)
+
+    def clear(self):
+        if self.editor is not None:
+            editor, self.editor = self.editor, None
+            self.layout().removeWidget(editor)
+            editor.close()  # Invalidate native callbacks; WA_DeleteOnClose disposes the page.
+        self.message.setText('Board session closed. Select Boards again to reopen.')
+        self.message.show()
+
+    def refresh(self, job, url):
+        if self.editor is not None:
+            if self.editor._board == url:
+                return
+            self.clear()
+        if url is None:
+            self.message.setText('Select a job on a configured ShotBox server.')
+        elif self.tabs.currentWidget() is self:
+            self.editor = self.toolbox._board_view(self, url, job, embedded=True)
+            self.message.hide()
+            self.layout().addWidget(self.editor)
+
+
 class ToolboxPage(QWidget):
     """Landing page for project setup workflows and frequently used tools."""
 
@@ -46,6 +78,7 @@ class ToolboxPage(QWidget):
         super().__init__(parent)
         self._tool_windows = {}
         self.board_windows = {}
+        self.boards_tab = None
         self._board_sessions = BoardSessions()
         self._setup_ui()
 
@@ -193,9 +226,27 @@ class ToolboxPage(QWidget):
     def refresh_job_board(self):
         job, server = self._board_context()
         enabled = boards_enabled()
+        if self.boards_tab is not None:
+            self.boards_tab.refresh(job, board_url(server, job) if enabled else None)
         self.board_button.setEnabled(enabled and board_url(server, job) is not None)
         self.board_button.setToolTip('Select a job on a configured ShotBox server.' if enabled
                                      else 'Job Boards are disabled on this desktop.')
+
+    def create_boards_tab(self, tabs):
+        self.boards_tab = BoardsTab(tabs, self)
+        tabs.addTab(self.boards_tab, 'Boards')
+        tabs.currentChanged.connect(self.refresh_job_board)
+        return self.boards_tab
+
+    def _board_view(self, parent, url, job, *, embedded=False):
+        from http_help import DjangoAPI
+        window = BoardWindow(parent, url, job.get('title') or job['id'],
+                             self._board_sessions, embedded=embedded,
+                             artist_username=DjangoAPI.get_current_username())
+        from board_pair_controls import attach
+        attach(window, url)
+        window.logged_out.connect(self.close_boards)
+        return window
 
     def _open_job_board(self):
         job, server = self._board_context()
@@ -205,10 +256,9 @@ class ToolboxPage(QWidget):
         key = url.toString()
         window = self.board_windows.get(key)
         if window is None:
-            window = BoardWindow(self.window(), url, job.get('title') or job['id'], self._board_sessions)
+            window = self._board_view(self.window(), url, job)
             self.board_windows[key] = window
             window.closed.connect(lambda: self.board_windows.pop(key, None))
-            window.logged_out.connect(self.close_boards)
         if window.isMinimized():
             window.showNormal()
         else:
@@ -218,6 +268,8 @@ class ToolboxPage(QWidget):
 
     def close_boards(self):
         self._board_sessions.reset()
+        if self.boards_tab is not None:
+            self.boards_tab.clear()
         for window in list(self.board_windows.values()):
             window.close()
 
