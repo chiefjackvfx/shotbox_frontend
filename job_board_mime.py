@@ -1,8 +1,4 @@
-"""Extract a single existing file from native drops without deserialization.
-
-The audited ShotBox internal drags carry tasks, not render paths. Only the
-standard file URI format is currently supported; plain text is not a file drag.
-"""
+"""Read browser references and local file selections from native board drops."""
 from pathlib import Path
 
 from PyQt6.QtCore import QMimeData
@@ -11,11 +7,38 @@ from path_mapping import convert_path
 
 
 def renderer_web_drop(mime: QMimeData) -> bool:
-    """Leave web references to WebEngine, never mixed local/project URLs."""
+    """Identify browser references while keeping file URI selections separate."""
     if mime.hasFormat('text/uri-list'):
         urls = mime.urls()
         return bool(urls) and all(u.isValid() and u.scheme() in ('http', 'https', 'data', 'blob') for u in urls)
-    return mime.hasHtml() or mime.hasFormat('text/x-moz-url')
+    return (mime.hasHtml() or mime.hasFormat('text/x-moz-url')
+            or mime.hasFormat('text/x-moz-url-data')
+            or (mime.hasText() and mime.text().lstrip().lower().startswith(
+                ('https://', 'http://', 'data:image/'))))
+
+
+def web_drop_fields(mime: QMimeData) -> dict[str, str]:
+    fields = {}
+    if mime.hasHtml():
+        fields['text/html'] = mime.html()
+    if mime.hasText():
+        fields['text/plain'] = mime.text()
+    if mime.hasUrls():
+        fields['text/uri-list'] = '\r\n'.join(bytes(url.toEncoded()).decode('ascii')
+                                               for url in mime.urls())
+    for kind in ('text/x-moz-url', 'text/x-moz-url-data'):
+        raw = bytes(mime.data(kind))
+        if not raw:
+            continue
+        if raw.startswith((b'\xff\xfe', b'\xfe\xff')):
+            encoding = 'utf-16'
+        elif raw.startswith(b'\0'):
+            encoding = 'utf-16-be'
+        else:
+            encoding = 'utf-16-le' if b'\0' in raw else 'utf-8'
+        fields['text/x-moz-url'] = raw.decode(encoding, errors='replace').rstrip('\0')
+        break
+    return fields
 
 
 def drop_file(mime: QMimeData) -> Path | None:

@@ -37,6 +37,26 @@ class ToolboxPageTests(unittest.TestCase):
             page.deleteLater()
             self.app.processEvents()
 
+    def test_depth_popouts_use_running_shotbox_interpreter(self):
+        from tempfile import TemporaryDirectory
+        from toolbox import depth_pro_launcher as launcher
+
+        with TemporaryDirectory() as directory:
+            frame = Path(directory) / "plate.1001.exr"
+            frame.touch()
+            with mock.patch.object(launcher, "find_spec", return_value=object()), \
+                 mock.patch.object(launcher, "QProcess") as process:
+                child = process.return_value
+                child.startDetached.return_value = True, 123
+                for source in (None, frame):
+                    with self.subTest(source=source):
+                        launcher.open_tool(None, source_frame=source)
+                        executable = Path(child.setProgram.call_args.args[0])
+                        self.assertEqual(executable.parent, Path(sys.executable).parent)
+                        args = child.setArguments.call_args.args[0]
+                        self.assertEqual(Path(args[0]).name, "toolbox_window.py")
+                        self.assertEqual(args[1:], ["--single-shot", str(frame.resolve())] if source else [])
+
     def test_planner_button_opens_owned_window_and_reuses_session(self):
         page = toolbox_page.ToolboxPage()
         try:

@@ -2,7 +2,7 @@
 # Python 3.13 qualification uses these same pins; see setup_runtime --qualify-python313.
 # Windows/Linux x86_64 install with uv --torch-backend cu130.
 # Linux requires glibc >=2.34 for the verified Qt 6.11.2 wheels.
-# Matte shares this environment; no separate tool runtime is installed.
+# Toolbox features share the main Shotbox environment.
 
 # Core desktop app
 PyYAML
@@ -29,6 +29,10 @@ OpenImageIO>=3.0,<4; sys_platform != "win32" and sys_platform != "linux" or (pla
 OpenImageIO==3.2.1.3; (sys_platform == "win32" or sys_platform == "linux") and (platform_machine == "AMD64" or platform_machine == "x86_64")
 av; sys_platform != "win32" and sys_platform != "linux" or (platform_machine != "AMD64" and platform_machine != "x86_64")
 av==19.0.2; (sys_platform == "win32" or sys_platform == "linux") and (platform_machine == "AMD64" or platform_machine == "x86_64")
+
+# Depth Pro pop-outs use Qt Widgets and Qt Network from Essentials.
+PySide6-Essentials==6.11.2
+./toolbox/DepthPro2App/ml-depth-pro-2
 
 # Verified Matte inference stack on supported NVIDIA platforms.
 torch==2.11.0; (sys_platform == "win32" or sys_platform == "linux") and (platform_machine == "AMD64" or platform_machine == "x86_64")

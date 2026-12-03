@@ -42,7 +42,7 @@ DEFAULT_PYTHON = default_python()
 FRONTEND_MODULES = (
     "PyQt6.QtWidgets", "yaml", "requests", "psutil", "av", "numpy", "PIL.Image",
     "OpenImageIO", "OpenEXR", "PyOpenColorIO", "cv2", "pyperclip", "openpyxl",
-    "opentimelineio",
+    "opentimelineio", "depth_pro_2.cli", "PySide6.QtWidgets",
 )
 INFERENCE_MODULES = (
     "torch", "torchvision", "torchaudio", "transformers", "ltx_pipelines.ic_lora",
@@ -78,12 +78,20 @@ if (sys.version_info[:2] != required or sys.implementation.name != "cpython"
 '''
 PROBE = INTERPRETER_CHECK + r'''
 import importlib
+import subprocess
 from importlib.metadata import version
 import json
 modules, expected = json.loads(sys.argv[2])
 for module in modules:
     try:
-        importlib.import_module(module)
+        if module.startswith("PySide6."):
+            # Depth Pro and the PyQt frontend use separate GUI processes.
+            result = subprocess.run([sys.executable, "-c", "from PySide6 import QtNetwork, QtWidgets"],
+                                    capture_output=True, text=True, check=False)
+            if result.returncode:
+                errors.append("Depth Pro Qt: " + result.stderr.strip())
+        else:
+            importlib.import_module(module)
     except Exception as exc:
         errors.append(f"{module}: {exc}")
 for package, wanted in expected.items():
@@ -392,14 +400,14 @@ def prepare_runtime(root=FRONTEND_ROOT, *, uv, base_python=None, inference=None,
                 # Create at its final path: venv entry points are not relocatable.
                 run_setup_command([str(uv), "--no-config", "venv", "--python", base_python, str(canonical)],
                                   root=root, environment=environment, journal=journal, state=state)
-            print(f"[Shotbox] Installing Shotbox and Matte dependencies in {python}", flush=True)
+            print(f"[Shotbox] Installing Shotbox dependencies in {python}", flush=True)
             command = [str(uv), "--no-config", "pip", "install", "--python", str(python),
                        "--requirements", str(requirements or root / "requirements.txt")]
             if extra is not None:
                 command.extend(["--requirements", str(extra)])
             if inference:
                 command.extend(["--torch-backend", "cu130"])
-            run_setup_command(command, root=root, environment=environment,
+            run_setup_command(command, root=Path(requirements).parent if requirements else root, environment=environment,
                               journal=journal if migrate else None, state=state)
             verify_environment(python, root, environment, inference=inference, required_python=required_python,
                                **({"boards": True} if boards else {}))

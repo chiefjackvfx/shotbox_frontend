@@ -399,13 +399,29 @@ class BoardWindow(QWidget):
         view = self.view
         if not isinstance(target, QWidget) or not view or (target != view and not view.isAncestorOf(target)):
             return False
-        from job_board_mime import drop_files, renderer_web_drop
+        from job_board_mime import drop_files, renderer_web_drop, web_drop_fields
         mime = event.mimeData()
         if view.url() != self._board:
             event.ignore()
             return True
         if renderer_web_drop(mime):
-            return False
+            event.acceptProposedAction()
+            if kind == QEvent.Type.Drop:
+                point = target.mapTo(view, event.position().toPoint())
+                zoom = view.zoomFactor()
+                args = json.dumps([web_drop_fields(mime), point.x()/zoom, point.y()/zoom])
+                href = json.dumps(bytes(self._board.toEncoded()).decode('ascii'))
+                # WebEngine can discard browser MIME formats during native drag conversion.
+                # Feed the original references to the same DOM handler as a browser drop.
+                view.page().runJavaScript(f"""if (location.href === {href}) {{
+                  const [fields, clientX, clientY] = {args};
+                  const dataTransfer = new DataTransfer();
+                  for (const [type, value] of Object.entries(fields)) dataTransfer.setData(type, value);
+                  document.elementFromPoint(clientX, clientY)?.dispatchEvent(new DragEvent('drop', {{
+                    dataTransfer, clientX, clientY, bubbles: true, cancelable: true
+                  }}));
+                }}""")
+            return True
         paths = drop_files(mime)
         reason = None
         if not paths:

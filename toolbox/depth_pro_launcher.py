@@ -1,6 +1,8 @@
-"""Start the bundled Depth Pro desktop application in its own Qt runtime."""
+"""Start the bundled Depth Pro desktop application using Shotbox’s Python environment."""
 
 import os
+import sys
+from importlib.util import find_spec
 from pathlib import Path
 
 from PyQt6.QtCore import QProcess, QProcessEnvironment
@@ -8,12 +10,14 @@ from PyQt6.QtCore import QProcess, QProcessEnvironment
 
 def open_tool(parent, *, source_frame=None):
     root = Path(__file__).resolve().parent / "DepthPro2App"
-    python = root / ".venv" / ("Scripts/pythonw.exe" if os.name == "nt" else "bin/python")
-    if not python.is_file():
-        raise RuntimeError(
-            f"Depth Pro's Python environment is missing at {python}. "
-            f"Create .venv in {root} and install its requirements.txt."
-        )
+    python = Path(sys.executable)
+    if os.name == "nt" and python.with_name("pythonw.exe").is_file():
+        python = python.with_name("pythonw.exe")
+    missing = [name for name in ("PySide6", "depth_pro_2", "timm", "pillow_heif")
+               if find_spec(name) is None]
+    if missing:
+        raise RuntimeError("Run the Shotbox installer or updater to install the missing "
+                           "Depth Pro dependencies in Shotbox’s main environment: " + ", ".join(missing))
     process = QProcess()
     process.setProgram(str(python))
     arguments = [str(root / "toolbox_window.py")]

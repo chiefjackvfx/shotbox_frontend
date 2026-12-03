@@ -212,7 +212,7 @@ def test_probe_uses_frontend_imports_and_pinned_cuda_stack(root, monkeypatch):
         recorded.append(command) or subprocess.CompletedProcess(command, 0, "optional notice\n[]\n", "")))
     setup.verify_environment(setup.environment_python(root), root, {}, inference=True)
     modules, versions = json.loads(recorded[0][-1])
-    assert {"OpenImageIO", "OpenEXR", "PyOpenColorIO", "opentimelineio", "torch", "ltx_pipelines.ic_lora"}.issubset(modules)
+    assert {"OpenImageIO", "OpenEXR", "PyOpenColorIO", "opentimelineio", "torch", "ltx_pipelines.ic_lora", "depth_pro_2.cli", "PySide6.QtWidgets"}.issubset(modules)
     assert versions["torch"] == "2.11.0"
     setup.verify_environment(setup.environment_python(root), root, {}, inference=False)
     modules, versions = json.loads(recorded[1][-1])
@@ -391,6 +391,7 @@ def test_313_qualification_migrates_with_requested_probe_and_frontend_requiremen
     requirements = root.parent / "requirements.txt"
     setup.prepare_runtime(root, uv="uv", base_python="managed313", inference=True,
                           required_python=(3, 13), requirements=requirements)
+    assert commands[1][1]["root"] == requirements.parent
     assert all(item["required_python"] == (3, 13) for item in checked)
     create, install = [item[0] for item in commands]
     assert create[create.index("--python") + 1] == "managed313"
