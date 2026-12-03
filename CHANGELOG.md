@@ -6,7 +6,11 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
-- [2026-12-03 03:38:15 PM +00:00] Add Depth Pro 2 toolbox window with bundled models.
+- [2026-12-03 05:24:21 PM +00:00] Open single-shot depth renders from the Precomp menu.
+
+- [2026-12-03 04:57:54 PM +00:00] Manage shared models and download missing weights from Settings.
+
+- [2026-12-03 03:38:15 PM +00:00] Add Depth Pro 2 toolbox window.
 
 - [2026-12-03T14:26:27+00:00] Use selected ShotBox artist for anonymous board cursors.
 
@@ -24,11 +28,21 @@ All notable frontend publish changes should be documented in this file.
 
 ### Changed
 
+- [2026-12-03 05:10:54 PM +00:00] Open linked board files’ containing folders from server buttons.
+
+- [2026-12-03 04:56:44 PM +00:00] Require Boards feature parity across web and frontend editors.
+
+- [2026-12-03 04:38:07 PM +00:00] Number depth EXRs from 1001 with four-digit padding.
+
 - [2026-12-03T12:11:03+00:00] Open Toolbox boards using singular job URLs.
 
 - [2026-12-02 05:37:03 PM +00:00] Enlarge review picture with collapsible controls and compact task lanes.
 
 ### Fixed
+
+- [2026-12-03 05:22:28 PM +00:00] Link mounted job files from studio LAN board sessions.
+
+- [2026-12-03 05:17:36 PM +00:00] Display online board images and open their source URLs.
 
 - [2026-12-03T15:02:51+00:00] Restore browser image drops in both desktop board views.
 

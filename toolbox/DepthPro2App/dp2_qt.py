@@ -19,7 +19,6 @@ from contextlib import closing
 from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent
-os.environ.setdefault("TORCH_HOME", str(APP_DIR / "models"))
 sys.path.insert(0, str(APP_DIR))
 
 import numpy as np  # noqa: E402
@@ -36,6 +35,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
 
 import camera  # noqa: E402,F401
 import depthpro2_core as core  # noqa: E402
+from model_dialog import ensure_models
 import guide  # noqa: E402
 import preview as pv  # noqa: E402
 import qt_theme as T  # noqa: E402
@@ -427,6 +427,11 @@ class PreviewController(QObject):
         key = self._depth_key(self.index)
         if key in self.depth_cache:
             return
+        if self.engine.model_state in ("none", "failed"):
+            if not ensure_models((pv.PREVIEW_MODEL, "depthpro2-fov"), self.win, qt="PySide6"):
+                return
+            if self.engine.model_state == "failed":
+                self.engine.model_state = "none"
         with self.engine.lock:
             rest = [it for it in self.engine.plan if it[0] != key]
         self._planned.add(self.index)
@@ -869,9 +874,10 @@ JP_CAPTIONS = {"Shot": "\u64ae\u5f71", "Render": "\u6f14\u7b97", "Output": "\u51
 
 # ============================================================================== main window
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, source_frame=None):
         super().__init__()
-        self.setWindowTitle("Depth Pro 2")
+        self.source_frame = source_frame
+        self.setWindowTitle(f"Make Depth — {source_frame.name}" if source_frame else "Depth Pro 2")
         self.settings = core.load_settings()
         st = self.settings
         W.GLASS["reduce"] = bool(st.get("reduce_transparency", False))
@@ -897,7 +903,7 @@ class MainWindow(QMainWindow):
         self.thumbs.start()
         self._gpu = None
         self._ready = False  # no settings.json writes until the UI is fully loaded
-        self.setAcceptDrops(True)
+        self.setAcceptDrops(source_frame is None)
 
         root = QWidget()
         root.setObjectName("Root")
@@ -936,7 +942,14 @@ class MainWindow(QMainWindow):
         self._apply_settings_to_ui()
         self.load_lens_fields()
         self._ready = True
-        self.qview.setFocus()
+        if source_frame is not None:
+            self.split.widget(0).hide()
+            self.queue_lab.hide()
+            self.all_bar.hide()
+            self.render_btn.setToolTip("Render depth for this precomp (Ctrl+R)")
+            self.viewer.setFocus()
+        else:
+            self.qview.setFocus()
         QTimer(self, interval=100, timeout=self.poll_events).start()
         QTimer(self, interval=60, timeout=self.poll_thumbs).start()
         QTimer(self, interval=2500, timeout=self.refresh_gpu).start()
@@ -1408,7 +1421,8 @@ class MainWindow(QMainWindow):
             ui_title_card=self.ui["title_card"], ui_seven_seg=self.ui["seven_seg"],
             ui_speed_graph=self.ui["speed_graph"], ui_jp_captions=self.ui["jp"],
         )
-        core.save_settings(self.settings)
+        if self.source_frame is None:
+            core.save_settings(self.settings)
 
     # --------------------------------------------------------------------- themes
     def set_ui(self, **kw):
@@ -1437,7 +1451,7 @@ class MainWindow(QMainWindow):
         self.hatch.setVisible(eva and ui["details"])
         self.footer_line.setVisible(not flat)
         self.header.set_twinkle(eoe and ui["details"])
-        self.render_btn.setText({"eva": "Engage render", "eoe": "Render"}.get(T.STYLE, "Render queue"))
+        self.render_btn.setText("Make Depth" if self.source_frame else {"eva": "Engage render", "eoe": "Render"}.get(T.STYLE, "Render queue"))
         self.cancel_btn.setText({"eva": "Abort"}.get(T.STYLE, "Cancel"))
         for sec in self.findChildren(W.Section):
             sec.retheme()
@@ -1486,11 +1500,11 @@ class MainWindow(QMainWindow):
 
     def toggle_focus(self):
         left, right = self.split.widget(0), self.split.widget(2)
-        vis = not left.isVisible()
-        left.setVisible(vis)
+        vis = not right.isVisible()
+        left.setVisible(vis and self.source_frame is None)
         right.setVisible(vis)
         self.viewer.tools[2].setChecked(not vis)
-        if vis:
+        if vis and self.source_frame is None:
             self.qview.setFocus(Qt.OtherFocusReason)
         else:
             self.viewer.setFocus(Qt.OtherFocusReason)
@@ -1694,6 +1708,12 @@ class MainWindow(QMainWindow):
             pass
 
     def add_paths(self, paths):
+        if self.source_frame is not None:
+            paths = [self.source_frame]
+            if not self.source_frame.is_file():
+                self.banner.show_text(f"Precomp frame is unavailable: {self.source_frame}")
+                self.render_btn.setEnabled(False)
+                return
         videos, exrs, images, skipped = [], [], [], []
         own = 0
         for p in map(Path, paths):
@@ -2356,13 +2376,18 @@ class MainWindow(QMainWindow):
         if not self.running:
             QMessageBox.information(self, "Depth Pro 2", "Nothing queued. Drop some files first.")
             return
+        preset = core.MODELS[model_key_for(MODEL_CODES[self.model_seg.index])]
+        paths = ensure_models((preset, "depthpro2-fov"), self, qt="PySide6")
+        if paths is None:
+            return
         self.persist()
         self.cancel.clear()
         self.render_btn.setEnabled(False)
         self.cancel_btn.setEnabled(True)
         self.worker = QtWorker([self.jobs[i] for i in self.running], mode, out,
-                                  core.MODELS[model_key_for(MODEL_CODES[self.model_seg.index])],
+                                  preset,
                                   window, overlap, None, outputs, self.events, self.cancel)
+        self.worker.model_paths = paths
         self.preview.set_paused(True)
         self.run = {"t0": time.time(), "totals": None, "job": None, "done_jobs": 0}
         self.prog_left.setText("Loading model\u2026")
@@ -2526,6 +2551,8 @@ class MainWindow(QMainWindow):
                                             f"{n_done} DONE. {total_time.upper()}.")
                     self.run = {}
                     self.worker = None
+                    if self.source_frame is not None:
+                        self.requeue_selected()
                     self.preview.set_paused(False)
                     self.render_btn.setEnabled(True)
                     self.cancel_btn.setEnabled(False)
@@ -2567,7 +2594,7 @@ class MainWindow(QMainWindow):
                 self.preview.depth_now()
             elif k == Qt.Key_F and not mods:
                 self.toggle_focus()
-            elif k == Qt.Key_Delete and self.selected_jobs():
+            elif k == Qt.Key_Delete and self.source_frame is None and self.selected_jobs():
                 self.remove_selected()
             else:
                 return False
@@ -2655,7 +2682,7 @@ def _install_excepthook(win):
     sys.excepthook = hook
 
 
-def main(prepare_app=None):
+def main(prepare_app=None, *, source_frame=None):
     if sys.platform == "win32":
         try:
             import ctypes
@@ -2671,11 +2698,17 @@ def main(prepare_app=None):
     app.setPalette(T.palette())
     app.setFont(T.ui_font(9))
     app.setStyleSheet(T.stylesheet())
-    win = MainWindow()
+    win = MainWindow(source_frame)
     _install_excepthook(win)
-    win.resize(1680, 1000)
+    if source_frame:
+        screen = win.screen().availableGeometry()
+        win.resize(min(1150, screen.width()), min(800, screen.height()))
+    else:
+        win.resize(1680, 1000)
     win.show()
-    if len(sys.argv) > 1:
+    if source_frame is not None:
+        QTimer.singleShot(0, lambda: win.add_paths([source_frame]))
+    elif len(sys.argv) > 1:
         QTimer.singleShot(200, lambda: win.add_paths(sys.argv[1:]))
     sys.exit(app.exec())
 

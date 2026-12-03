@@ -10,8 +10,7 @@ class MatteSettingsWidget(QWidget):
         layout = QFormLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.fields = {}
-        labels = (("model_root", "External model folder"),
-                  ("model_config", "Optional model configuration"), ("cache_root", "Nuke persistent cache override"))
+        labels = (("model_config", "Optional Matte component overrides"), ("cache_root", "Nuke persistent cache override"))
         for key, title in labels:
             field = QLineEdit()
             self.fields[key] = field

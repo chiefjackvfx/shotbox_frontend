@@ -30,3 +30,9 @@ media/
 
 # Local test media
 /test/noise_test.exr
+
+# External model weights
+*.pt
+*.safetensors
+*.pt.part
+*.safetensors.part

@@ -6,7 +6,7 @@ Start. For each job NAME it writes into the output folder (ticked outputs only):
     NAME-depth16/NAME-depth16.<frame>.png   16-bit inverse depth, white near, black = infinity
     NAME-depthZ.<frame>.exr                float32 metric depth in metres, channel Z
     NAME-depth_info.txt                     focal length, depth range, PNG -> metres formula
-EXR sequences keep their source frame numbers and padding; videos number frames from 0.
+Depth EXR outputs use four-digit frame numbering starting at 1001.
 Existing outputs are never overwritten: a _v2, _v3 ... suffix is added instead.
 """
 
@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import sys
 import threading
 import time
 import traceback
@@ -28,7 +29,9 @@ import seqio
 from seqio import fps_label
 
 APP_DIR = Path(__file__).resolve().parent
-os.environ.setdefault("TORCH_HOME", str(APP_DIR / "models"))
+sys.path.append(str(APP_DIR.parents[1]))
+
+from model_library import resolve
 SETTINGS_FILE = APP_DIR / "settings.json"
 VIDEO_EXTENSIONS = (".mov", ".mp4", ".m4v", ".avi", ".mkv", ".webm", ".mpg", ".mpeg", ".mts", ".mxf")
 MODELS = {
@@ -37,8 +40,17 @@ MODELS = {
     "B   (386 MB)": "depthpro2-b",
     "S   (fast, 97 MB)": "depthpro2-s",
 }
+EXR_FIRST_FRAME = 1001
 OUTPUT_SUFFIXES = ("-depth.mp4", "-depth16", "-depthZ", "-depth_info.txt", "-depth16_info.txt",
                    "-depth.png", "-depth16.png", "-depthZ.exr")
+
+
+def local_model_config(preset, paths=None):
+    from depth_pro_2.model import PRESETS
+    paths = paths or resolve((preset, "depthpro2-fov"))
+    if preset not in paths or "depthpro2-fov" not in paths:
+        raise ValueError("Missing Depth Pro weights. Open Settings → Models or request a depth preview.")
+    return replace(PRESETS[preset], checkpoint_uri=paths[preset], fov_checkpoint_uri=paths["depthpro2-fov"])
 
 
 def image_extensions() -> tuple[str, ...]:
@@ -378,6 +390,7 @@ class Worker(threading.Thread):
         self.out_mode, self.out_custom = out_mode, out_custom
         self.out_dir = None  # set per job
         self.window, self.overlap, self.f_px = window, overlap, f_px
+        self.model_paths = None
         self.outputs: Outputs = outputs
         self.events, self.cancel = events, cancel
 
@@ -403,10 +416,9 @@ class Worker(threading.Thread):
             device = default_device()
             if device.type != "cuda":
                 self.emit("log", f"WARNING: no CUDA GPU found, running on {device} (very slow).")
-            self.emit("log", f"Loading model {self.model_name} on {device} "
-                             "(first use downloads the weights; this can take a while)...")
+            self.emit("log", f"Loading model {self.model_name} on {device}...")
             self.emit("status", "Loading model...")
-            net, transform = create_model_and_transforms(self.model_name, device)
+            net, transform = create_model_and_transforms(local_model_config(self.model_name, self.model_paths), device)
             if self.cancel.is_set():
                 raise Cancelled
             hooks = install_cancel_checkpoints(net, self.cancel)
@@ -520,7 +532,7 @@ class Worker(threading.Thread):
         stem = unique_stem(self.out_dir, job.name)
         colour_png = self.out_dir / f"{stem}-depth.png"
         png16 = self.out_dir / f"{stem}-depth16.png"
-        exr = self.out_dir / f"{stem}-depthZ.exr"
+        exr = self.out_dir / f"{stem}-depthZ.{EXR_FIRST_FRAME:04d}.exr"
         info = self.out_dir / f"{stem}-depth_info.txt"
         made = [p.name for p, on in ((colour_png, o.mp4), (png16, o.png16), (exr, o.exr)) if on]
         self.emit("log", f"--- {job.label} (image) -> {self.out_dir}  [{', '.join(made)}]")
@@ -633,7 +645,7 @@ class Worker(threading.Thread):
                             png_dir / f"{png_dir.name}.{label}.png", compress_level=1)
                     if o.exr:
                         seqio.write_depth_exr(
-                            self.out_dir / f"{exr_prefix}.{label}.exr",
+                            self.out_dir / f"{exr_prefix}.{EXR_FIRST_FRAME + count:04d}.exr",
                             prediction["depth"].float().cpu().numpy(),
                             float(prediction["focallength_px"]), hdr)
                     dp_cli.count_depth(counts, inv)
@@ -674,7 +686,7 @@ class Worker(threading.Thread):
         lines = [
             f"Source:        {src}",
             f"Model:         {self.model_name}",
-            f"Frames:        {count} ({first_label} - {last_label}) at {fps_label(fps)} fps"
+            f"Source frames: {count} ({first_label} - {last_label}) at {fps_label(fps)} fps"
             f" ({fps_src})",
             f"Chunk:         {self.window} frames, overlap {self.overlap}",
         ]
@@ -690,7 +702,8 @@ class Worker(threading.Thread):
         ]
         if o.exr:
             lines += [
-                f"EXR ({exr_prefix}.<frame>.exr): float32 metric depth in METRES in channel Z",
+                f"EXR frames:    {EXR_FIRST_FRAME:04d} - {EXR_FIRST_FRAME + count - 1:04d}",
+                f"EXR ({exr_prefix}.####.exr): float32 metric depth in METRES in channel Z",
                 "  (Nuke reads it as depth.Z). Z = distance along the camera's view axis,",
                 f"  not straight-line distance. Sky / infinitely far = {seqio.SKY_DEPTH_M:g} m.",
                 "",

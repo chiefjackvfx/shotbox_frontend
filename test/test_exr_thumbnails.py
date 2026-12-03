@@ -534,7 +534,7 @@ class EXRThumbnailTests(unittest.TestCase):
             self.assertTrue(all(action.icon().isNull() for action in menu.actions()))
             folder_menu = next(action.menu() for action in menu.actions() if action.text() == "plate")
             actions = [action for action in folder_menu.actions() if not action.isSeparator()]
-            self.assertEqual([a.text() for a in actions], ["Open Folder", "Copy Path", "Roto"])
+            self.assertEqual([a.text() for a in actions], ["Open Folder", "Copy Path", "Roto", "Make Depth"])
             self.assertTrue(all(action.menu() is None for action in actions))
             empty_menu = next(action.menu() for action in menu.actions() if action.text() == "empty")
             self.assertEqual([a.text() for a in empty_menu.actions()], ["Open Folder", "Copy Path"])

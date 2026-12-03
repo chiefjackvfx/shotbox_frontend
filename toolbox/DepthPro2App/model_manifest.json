@@ -1,0 +1,27 @@
+{
+  "b": {
+    "file": "depthpro2-b-xb7m9egktw.pt",
+    "bytes": 386124571,
+    "sha256": "172a7bf6c3e2078a31b56f47148f861e25961f5bb0247b999fd7bad9f1036aae"
+  },
+  "fov": {
+    "file": "depthpro2-fov-ew55zg4kq7.pt",
+    "bytes": 93884773,
+    "sha256": "37fd480f30883879bfed412716fc26e6f5fdd1dbc22fe7a3e37fa659a0a817c4"
+  },
+  "h": {
+    "file": "depthpro2-h-eivtm5w7m5.pt",
+    "bytes": 3488607459,
+    "sha256": "ae39cfb7b08539f84db4a1e550761716adffb570d5c9ac3aa43a84a818340a2a"
+  },
+  "l": {
+    "file": "depthpro2-l-tegstu7fim.pt",
+    "bytes": 1335953363,
+    "sha256": "24d717ae51d75a14e3c4c15699c5453129d4e8907cdc53dd756d0d5265f3e769"
+  },
+  "s": {
+    "file": "depthpro2-s-bgcc6f8bg3.pt",
+    "bytes": 97312859,
+    "sha256": "23ce46c7b39678e2e9d6983fbcfa2366e0f691ffedc300f6cb3efa082f2fc590"
+  }
+}

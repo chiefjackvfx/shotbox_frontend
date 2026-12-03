@@ -310,6 +310,22 @@ The check creates all scenes under the protected application cache and removes
 them afterward. Interactive opening and the absence of a competing startup
 dialog should also be checked in the desktop application.
 
+## Model library
+
+Open **Settings → Models** to change the download folder (default `~/Shotbox Models`),
+rescan, or locate existing files in place. This folder can be shared or read-only
+when its weights are already present. Hover over a preset’s status to see its
+verified paths. The first scan checks file contents and can take several minutes
+for the full Matte pack. Downloads start after you confirm the missing files,
+size, and destination. Retry an interrupted download to resume when supported.
+
+Depth Pro uses the selected checkpoint and a shared field-of-view checkpoint.
+Matte, Roto, and the Nuke integration use the same six components. For gated
+Matte downloads, accept access on Hugging Face and sign in locally using
+`hf auth login` or set `HF_TOKEN` before launching Shotbox.
+The `.cache/model-checksums` directory stores verification receipts. Clearing
+the cache causes the next scan to verify the external files again.
+
 ## Cache and temporary files
 
 Runtime caches and disposable working files live in `.cache` beside `main.py`,
@@ -475,9 +491,8 @@ trimmed before export. **Generate Now** keeps progress and cancellation in the
 popup while Shotbox remains usable. **Add to Queue** is reserved for future work.
 
 Matte shares Shotbox's main Python 3.13 environment, including its background
-workers; there is no separate Matte launcher or runtime preparation. In
-**Settings → Plugins → Shotbox Matte / Nuke**, choose an external model library,
-save configuration and install the Nuke integration. Restart Nuke after
+workers. Choose the external library in **Settings → Models**. Install the Nuke
+integration from **Settings → Plugins → Shotbox Matte / Nuke**. Restart Nuke after
 integration updates. Nuke defaults to frontend `venv`; advanced custom Nuke
 interpreter overrides remain supported. Shotbox stays open while Matte is busy.
 CUDA generation requires a supported Windows/Linux NVIDIA GPU (Linux glibc

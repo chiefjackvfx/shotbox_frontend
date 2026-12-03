@@ -6,7 +6,7 @@ from pathlib import Path
 from PyQt6.QtCore import QProcess, QProcessEnvironment
 
 
-def open_tool(parent):
+def open_tool(parent, *, source_frame=None):
     root = Path(__file__).resolve().parent / "DepthPro2App"
     python = root / ".venv" / ("Scripts/pythonw.exe" if os.name == "nt" else "bin/python")
     if not python.is_file():
@@ -16,13 +16,18 @@ def open_tool(parent):
         )
     process = QProcess()
     process.setProgram(str(python))
-    process.setArguments([str(root / "toolbox_window.py")])
+    arguments = [str(root / "toolbox_window.py")]
+    if source_frame is not None:
+        frame = Path(source_frame).resolve(strict=True)
+        if not frame.is_file() or frame.suffix.lower() != ".exr":
+            raise RuntimeError(f"Choose an EXR precomp frame: {frame}")
+        arguments.extend(["--single-shot", str(frame)])
+    process.setArguments(arguments)
     process.setWorkingDirectory(str(root))
     env = QProcessEnvironment.systemEnvironment()
     for name in ("PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV", "QT_PLUGIN_PATH",
                  "QT_QPA_PLATFORM_PLUGIN_PATH", "QML_IMPORT_PATH", "QML2_IMPORT_PATH"):
         env.remove(name)
-    env.insert("TORCH_HOME", str(root / "models"))
     process.setProcessEnvironment(env)
     started, _pid = process.startDetached()
     if not started:

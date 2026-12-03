@@ -34,3 +34,9 @@ The desktop remains independent of hosted/synchronized sessions and custom curso
 Keep local offline reference files local: never upload or share their contents or
 paths through review sessions. Avoid API or database changes when existing
 interfaces suffice. Verify both implementations and document platform limitations.
+
+# Boards feature parity
+
+Keep ShotBox Boards features, controls and behavior aligned between the web
+editor and the frontend app unless the request explicitly specifies a difference.
+Verify changes through the shared editor and both server adapters when applicable.

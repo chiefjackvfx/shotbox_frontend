@@ -308,7 +308,7 @@ class RotoDialog(QDialog):
             try:
                 values = configured_model_preferences(preferences, self.runtime)
                 root = values.get("model_root") or str(DEFAULT_MODEL_ROOT)
-                models = discover_models(Path(root)).to_dict()
+                models = {} if self.runtime.shared_library else discover_models(Path(root)).to_dict()
                 explicit = values.get("models", {})
                 if isinstance(explicit, dict):
                     models.update({key: value for key, value in explicit.items() if isinstance(value, str) and value})
@@ -333,7 +333,7 @@ class RotoDialog(QDialog):
             self._populate_generation_sizes()
             missing = [key.replace("_", " ") for key in MODEL_FILES
                        if not Path(self._models.get(key) or "").is_file()]
-            if missing and not self._model_error:
+            if missing and not self.runtime.shared_library and not self._model_error:
                 self._model_error = "Missing Matte weights: " + ", ".join(missing) + "."
             if not self.runtime.worker_python.is_file():
                 self._model_error = "Shotbox's Python is missing. Run the Shotbox installer or updater."
@@ -435,7 +435,16 @@ class RotoDialog(QDialog):
             return
         from dataclasses import asdict
         try:
-            worker = MatteWorker(self, asdict(self.options()), self.runtime)
+            options = asdict(self.options())
+            if self.runtime.shared_library:
+                from model_dialog import ensure_models
+                from model_library import PACKS
+                paths = ensure_models(PACKS["Shotbox Matte / Roto"], self, self._models)
+                if paths is None:
+                    self.stage_label.setText("Model preparation cancelled or incomplete.")
+                    return
+                options["models"] = paths
+            worker = MatteWorker(self, options, self.runtime)
         except (OSError, ValueError) as exc:
             self.stage_label.setText(f"Could not prepare worker: {exc}")
             return

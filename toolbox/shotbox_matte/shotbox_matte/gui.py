@@ -708,12 +708,14 @@ def _build_qt_types() -> dict[str, Any]:
             controls_layout.addWidget(self.export_group)
 
             self.models_group = Collapsible("LOCAL MODEL WEIGHTS", expanded=False)
-            model_note = QLabel("Model files are stored with this app in its models folder.")
+            model_note = QLabel("Choose the shared model library in Shotbox Settings → Models. Individual component paths can be set below.")
             model_note.setWordWrap(True)
             model_note.setObjectName("muted")
             self.models_group.body_layout.addWidget(model_note)
             root_row = QHBoxLayout()
             self.model_root = QLineEdit(self._default_model_root)
+            if self.runtime and self.runtime.shared_library:
+                self.model_root.setReadOnly(True)
             self.model_root.setPlaceholderText("This application's models folder")
             root_row.addWidget(self.model_root, 1)
             discover_button = QPushButton("Find")
@@ -1370,10 +1372,14 @@ def _build_qt_types() -> dict[str, Any]:
 
             def discover() -> dict[str, Any]:
                 from .models import discover_models
+                if self.runtime and self.runtime.shared_library:
+                    from model_library import PACKS, resolve
+                    return resolve(PACKS["Shotbox Matte / Roto"])
                 config = discover_models(Path(root_path))
                 return config.to_dict() if hasattr(config, "to_dict") else dict(config)
 
             def loaded(values: dict[str, Any]) -> None:
+                self._discovered_paths = values
                 for key, field in self.model_paths.items():
                     if values.get(key) and (not initial or not field.text().strip()):
                         field.setText(str(values[key]))
@@ -1406,7 +1412,18 @@ def _build_qt_types() -> dict[str, Any]:
             if self._process is not None:
                 return False
             self._worker_error = ""
-            missing = [label for key, label in MODEL_FIELDS if not Path(options.get("models", {}).get(key, "")).is_file()]
+            if self.runtime and self.runtime.shared_library:
+                from model_dialog import ensure_models
+                from model_library import PACKS
+                discovered = getattr(self, "_discovered_paths", {})
+                overrides = {key: val for key, val in options.get("models", {}).items()
+                             if val and val != discovered.get(key)}
+                paths = ensure_models(PACKS["Shotbox Matte / Roto"], self, overrides)
+                if paths is None:
+                    self._worker_error = "Model preparation cancelled or incomplete."
+                    return False
+                options = dict(options, models=paths)
+            missing = [label for key, label in MODEL_FIELDS if not Path(options.get("models", {}).get(key) or "").is_file()]
             if missing:
                 self.models_group.toggle.setChecked(True)
                 message = "Choose existing model files for: " + ", ".join(missing)

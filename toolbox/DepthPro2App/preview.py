@@ -263,7 +263,8 @@ class Engine(threading.Thread):
                 from depth_pro_2 import cli as dp_cli
                 from depth_pro_2.model import create_model_and_transforms
 
-                self.net, self.transform = create_model_and_transforms(PREVIEW_MODEL)
+                from depthpro2_core import local_model_config
+                self.net, self.transform = create_model_and_transforms(local_model_config(PREVIEW_MODEL))
                 self.dp_cli = dp_cli
                 self.model_state = "ready"
                 self.results.put(("status", "Preview model ready."))

@@ -1,5 +1,7 @@
 """Reuse the running Depth Pro window when opened again from Shotbox."""
 
+import argparse
+from functools import partial
 import hashlib
 import os
 import sys
@@ -12,8 +14,10 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))
 from app_cache import cache_directory, temporary_cache_lease
 
 
-def prepare_app(app):
+def prepare_app(app, source_frame=None):
     location = f"{Path(__file__).resolve()}|{Path.home()}"
+    if source_frame is not None:
+        location += "|" + os.path.normcase(str(source_frame.resolve()))
     name = "shotbox-depth-" + hashlib.sha256(location.encode()).hexdigest()[:24]
     runtime = cache_directory("temp")
     lock = QLockFile(str(runtime / (name + ".lock")))
@@ -54,4 +58,8 @@ if __name__ == "__main__":
         os.environ["MPLCONFIGDIR"] = str(cache_directory("temp") / "depth-pro-matplotlib")
         from dp2_qt import main
 
-        main(prepare_app)
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--single-shot", type=Path)
+        parser.add_argument("paths", nargs="*")
+        source = parser.parse_args().single_shot
+        main(partial(prepare_app, source_frame=source), source_frame=source)

@@ -96,7 +96,10 @@ class FixtureHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.server.requests.append(self.path)
-        if self.path == '/job/42/board/snapshot/':
+        if self.path == '/job/42/board/media/drop-binding/':
+            body = json.dumps(dict(job_root_relative=self.server.root_relative, verify_file=True)).encode()
+            status, kind = 200, 'application/json'
+        elif self.path == '/job/42/board/snapshot/':
             body = json.dumps({'job_root_relative': self.server.root_relative,
                                'cards': [], 'edges': [], 'revision': 0}).encode()
             status, kind = self.server.snapshot_status, 'application/json'
@@ -271,6 +274,18 @@ class NativeBoardIntegration(unittest.TestCase):
         self.assertEqual(self.reveal.call_count, 1, 'Trusted headed link must reveal once')
         self.assertEqual(Path(self.reveal.call_args.args[0]), self.file)
         self.assertIn('/job/42/board/snapshot/', self.servers[0].requests)
+
+    def test_studio_drop_uses_verified_binding_and_content_digest(self):
+        self.servers[0].snapshot_status = 403
+        self.open_board()
+        self.js("""const config = document.createElement('div'); config.id='editor-config';
+                   config.dataset.dropBinding='1'; document.body.append(config);
+                   window.shotboxBoardNativeDrop=(...args)=>window.nativeDrops.push(args)""")
+        self.drop(self.file)
+        self.wait(lambda: self.js("nativeDrops.length === 1"), 'Studio project drop was not delivered')
+        self.assertEqual(self.js('nativeDrops[0]'), ['plates/hello # world.exr', 217, 163,
+                         dict(folder='fixture-a', sha256=hashlib.sha256(self.file.read_bytes()).hexdigest())])
+        self.assertNotIn('/job/42/board/snapshot/', self.servers[0].requests)
 
     def test_native_focus_proxy_drop_calls_javascript_exactly_once(self):
         self.open_board()

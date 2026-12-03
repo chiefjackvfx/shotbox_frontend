@@ -286,11 +286,18 @@ class ToolboxPage(QWidget):
                 return
             if window is None:  # Detached tools manage their own windows.
                 return
-            self._tool_windows[tool.id] = window
-            window.destroyed.connect(lambda _object=None, key=tool.id: self._tool_windows.pop(key, None))
+            self._track_tool_window(tool.id, window)
         window.showNormal()
         window.raise_()
         window.activateWindow()
+
+    def _track_tool_window(self, key, window):
+        self._tool_windows[key] = window
+        window.setProperty("shotboxToolId", key)
+        window.destroyed.connect(self._tool_window_destroyed)
+
+    def _tool_window_destroyed(self, window):
+        self._tool_windows.pop(window.property("shotboxToolId"), None)
 
     def has_busy_tools(self):
         return any(window.is_busy() for window in self._tool_windows.values())
@@ -307,8 +314,7 @@ class ToolboxPage(QWidget):
             except Exception as exc:
                 QMessageBox.warning(self, "Generate Roto", f"Could not open Matte: {exc}\nCheck Settings → Plugins.")
                 return
-            self._tool_windows["shotbox_roto"] = window
-            window.destroyed.connect(lambda: self._tool_windows.pop("shotbox_roto", None))
+            self._track_tool_window("shotbox_roto", window)
         elif window.source_frame != source_frame:
             if window.is_busy():
                 window.showNormal()

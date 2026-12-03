@@ -1654,9 +1654,22 @@ class ShotCard(QWidget):
                 roto.triggered.connect(
                     lambda checked=False, path=preview_frames[0]: self._open_roto(path)
                 )
+                depth = folder_menu.addAction("Make Depth")
+                depth.triggered.connect(
+                    lambda checked=False, path=preview_frames[0]: self._open_depth(path)
+                )
         if not folders:
             empty_action = menu.addAction(empty_message)
             empty_action.setEnabled(False)
+
+    def _open_depth(self, source_frame: str) -> None:
+        from toolbox.depth_pro_launcher import open_tool
+        if not filesIO.job_path_available(self, self.shot_dir):
+            return
+        try:
+            open_tool(self, source_frame=source_frame)
+        except (OSError, RuntimeError) as exc:
+            QMessageBox.warning(self, "Make Depth", str(exc))
 
     def _open_roto(self, source_frame: str) -> None:
         if not filesIO.job_path_available(self, self.shot_dir):

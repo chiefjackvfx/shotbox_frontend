@@ -364,7 +364,8 @@ def test_popup_reuse_source_reset_and_busy_source_protection(app, context, tmp_p
         app.processEvents()
 
 
-def test_roto_action_passes_the_preview_sequence(app, tmp_path, monkeypatch):
+@pytest.mark.parametrize(("title", "callback"), [("Roto", "_open_roto"), ("Make Depth", "_open_depth")])
+def test_precomp_action_passes_the_preview_sequence(app, tmp_path, monkeypatch, title, callback):
     from test.test_shotcard_matchmove import ShotCardMatchmoveTests
 
     fixture = ShotCardMatchmoveTests()
@@ -372,11 +373,11 @@ def test_roto_action_passes_the_preview_sequence(app, tmp_path, monkeypatch):
     card, _ = fixture._make_card(str(tmp_path))
     menu = QMenu()
     received = []
-    monkeypatch.setattr(card, "_open_roto", received.append)
+    monkeypatch.setattr(card, callback, received.append)
     try:
         card._populate_precomp_menu(menu)
         folder = menu.actions()[0].menu()
-        action = next(action for action in folder.actions() if action.text() == "Roto")
+        action = next(action for action in folder.actions() if action.text() == title)
         assert action.isEnabled()
         action.trigger()
         assert received == [str(frame)]

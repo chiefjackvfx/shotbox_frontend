@@ -264,13 +264,14 @@ def test_settings_only_exposes_models_and_cache_and_preserves_nuke_override(app,
     configuration.save_configuration({"interpreter": "/custom/nuke/python", "model_root": "/models"})
     widget = MatteSettingsWidget()
     try:
-        assert set(widget.fields) == {"model_root", "model_config", "cache_root"}
+        assert set(widget.fields) == {"model_config", "cache_root"}
         assert not any("Runtime" in button.text() for button in widget.findChildren(QPushButton))
-        widget.fields["model_root"].setText("/new/models")
+        widget.fields["cache_root"].setText("/new/cache")
         assert widget.save()
         values = configuration.load_configuration()
         assert values["interpreter"] == "/custom/nuke/python"
-        assert values["model_root"] == "/new/models"
+        assert values["model_root"] == "/models"
+        assert values["cache_root"] == "/new/cache"
     finally:
         widget.close()
 

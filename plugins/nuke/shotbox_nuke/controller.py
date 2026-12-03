@@ -61,6 +61,22 @@ def generate(node, *, prompt_name=True):
     if not (application / "shotbox_matte" / "nuke_bridge.py").is_file():
         raise ValueError("Set the ShotBox application directory in Preferences.")
     python = preferences.resolve_interpreter(application, prefs["interpreter"] or None)
+    import sys
+    frontend = str(preferences.frontend_root())
+    if frontend not in sys.path:
+        sys.path.append(frontend)
+    from model_library import PACKS, resolve
+    keys = PACKS["Shotbox Matte / Roto"]
+    if nuke.GUI:
+        from model_dialog import ensure_models
+        models = ensure_models(keys, qt="PySide6")
+        if models is None:
+            return
+    else:
+        models = resolve(keys)
+        if len(models) != len(keys):
+            raise RuntimeError("Missing Matte weights. Open Shotbox Settings → Models.")
+    prefs["resolved_models"] = models
     attempt = SESSION.begin(node["sb_uuid"].value(), fingerprint=fingerprint["digest"])
     run = None
     output_directory = None
@@ -184,7 +200,9 @@ class Run:
                    "cache_root": str(self.directory),
                    "capture": {key: self.data["capture"][key] for key in ("width", "height", "count")}}
         request["capture"]["precision"] = self.data["settings"]["precision"]
-        if self.prefs["model_config"]:
+        if self.prefs.get("resolved_models"):
+            request["models"] = self.prefs["resolved_models"]
+        elif self.prefs["model_config"]:
             request["model_config"] = self.prefs["model_config"]
         cache.atomic_write_json(self.directory / "runtime.json", request)
         self.bridge("probe", "--request", self.directory / "runtime.json", "probe", self.probed)

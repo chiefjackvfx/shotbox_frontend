@@ -679,6 +679,9 @@ class SettingsPage(QWidget):
         deadline_layout.addRow(deadline_help)
         container_layout.addWidget(deadline_group)
 
+        from model_settings import ModelsSettings
+        container_layout.addWidget(ModelsSettings())
+
         plugins_group = self._create_group_box("Plugins")
         plugins_layout = QFormLayout(plugins_group)
         self.plugins_destination_label = QLabel()

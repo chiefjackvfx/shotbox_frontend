@@ -11,11 +11,12 @@ def _host_context():
     from .shotbox_matte.runtime import RuntimeConfig
 
     values = load_configuration()
+    from model_library import library_root
     state = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)) / "ShotBox" / "Matte"
     state.mkdir(parents=True, exist_ok=True)
     temporary = cache_directory("temp") / "shotbox-matte"
-    runtime = RuntimeConfig(APPLICATION_ROOT, Path(sys.executable), values["model_root"],
-                            state, temporary, values["model_config"])
+    runtime = RuntimeConfig(APPLICATION_ROOT, Path(sys.executable), str(library_root()),
+                            state, temporary, values["model_config"], shared_library=True)
     settings = QSettings(str(state / "settings.ini"), QSettings.Format.IniFormat)
     return settings, runtime
 

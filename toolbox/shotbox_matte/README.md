@@ -25,8 +25,7 @@ support and a driver supporting CUDA 13.0. The pinned Linux Qt build requires
 glibc 2.34 or newer. macOS retains the frontend features
 without installing CUDA inference dependencies.
 
-Configure an external model folder in **Settings → Plugins → Shotbox Matte /
-Nuke**, then save. No model weights are downloaded or copied by setup. The
+Choose a shared model folder or locate existing weights in **Settings → Models**. No model weights are downloaded or copied by setup. The
 `models/manifest.json` identifies the six required components; the optional
 `models.local.json` example resolves relative paths against its own location.
 
