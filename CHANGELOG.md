@@ -6,6 +6,8 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
+- [2026-12-03 03:38:15 PM +00:00] Add Depth Pro 2 toolbox window with bundled models.
+
 - [2026-12-03T14:26:27+00:00] Use selected ShotBox artist for anonymous board cursors.
 
 - [2026-12-03T14:25:42+00:00] Add job-following Boards tab alongside pinned Toolbox windows.

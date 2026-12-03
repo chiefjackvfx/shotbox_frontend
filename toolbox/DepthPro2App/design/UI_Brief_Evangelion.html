@@ -1,0 +1,494 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Depth Pro 2 - Evangelion-inspired UI brief</title>
+<style>
+  .brief{color:var(--foreground);line-height:1.5;font-size:14px;max-width:960px}
+  .brief h1{font-size:20px;margin:0 0 2px}
+  .sub{color:var(--muted-foreground);margin:0 0 14px}
+  details{border:1px solid var(--border);border-radius:8px;margin:0 0 10px;background:var(--card)}
+  summary{cursor:pointer;padding:10px 14px;font-weight:600;list-style:none;display:flex;gap:8px;align-items:center}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"\25B8";color:var(--muted-foreground);transition:transform .15s}
+  details[open]>summary::before{transform:rotate(90deg)}
+  summary .tag{margin-left:auto;font-weight:500;font-size:12px;color:var(--muted-foreground)}
+  .body{padding:0 16px 14px}
+  .body ul,.body ol{margin:6px 0;padding-left:18px}.body li{margin:3px 0}
+  .muted{color:var(--muted-foreground)}
+  table.t{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0}
+  table.t th,table.t td{border-bottom:1px solid var(--border);padding:6px 8px;text-align:left;vertical-align:top}
+  table.t th{color:var(--muted-foreground);font-weight:600}
+  .rec{font-size:11px;font-weight:700;letter-spacing:.04em;color:#000;background:#FF9830;border-radius:3px;padding:1px 6px;margin-left:6px}
+  .btnrow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px}
+  .btnrow button{font:inherit;font-size:13px;padding:7px 12px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--foreground);cursor:pointer}
+  .btnrow button.primary{background:#FF9830;border-color:#FF9830;color:#000;font-weight:600}
+  .btnrow button:hover{border-color:var(--accent)}
+  a{color:var(--accent)}
+
+  /* ======================= the mockup: an original NERV-inspired console ================== */
+  .evas{--line:#3a2a10;--org:#FF9830;--org2:#FFB64D;--grn:#41D35A;--red:#FF2A1F;--amb:#FFB000;
+       --blu:#3FA9F5;--stl:#C9C7BE;--dim:#7d6a4c;--hexc:#123a1d}
+  /* pilot schemes: colours of each pilot's EVA unit */
+  .evas[data-pilot=shinji]{--line:#2e1d4a;--org:#A77BF0;--org2:#C39BFF;--grn:#9BE34A;--red:#FF2A1F;--amb:#FFB000;
+       --blu:#5FD3F0;--stl:#CFC8DE;--dim:#7f6f9c;--hexc:#1f3d12}
+  .evas[data-pilot=asuka]{--line:#4a1a12;--org:#FF4B2B;--org2:#FF7A55;--grn:#FF9A3C;--red:#F6E201;--amb:#FFD27A;
+       --blu:#5FD3F0;--stl:#E9D6CC;--dim:#9c6a5c;--hexc:#3a1610}
+  .evas[data-pilot=rei]{--line:#16294a;--org:#5B9BFF;--org2:#8DBBFF;--grn:#E8EEF5;--red:#FF2A1F;--amb:#F6C700;
+       --blu:#7FE0FF;--stl:#C9D2DE;--dim:#62759a;--hexc:#14263f}
+  .eva{background:#000;color:var(--org);border:1px solid #000;margin:8px 0 6px;
+       font-family:Bahnschrift,"Arial Narrow",sans-serif;font-stretch:condensed;font-size:12px;
+       letter-spacing:.06em;overflow:hidden;position:relative;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+  .mono{font-family:"Cascadia Mono",Consolas,monospace;font-stretch:normal;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+  .serif{font-family:"Times New Roman",Times,serif;font-weight:900;display:inline-block;transform-origin:left center;letter-spacing:-.01em}
+  .eva .hexbg{position:absolute;inset:0;pointer-events:none;opacity:.8;background:var(--hexc);
+     -webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='48.5' viewBox='0 0 28 48.5'><path d='M14 0 L28 8.08 L28 24.25 L14 32.33 L0 24.25 L0 8.08 Z M14 32.33 L14 48.5' fill='none' stroke='%23000' stroke-width='1'/></svg>");
+     mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='48.5' viewBox='0 0 28 48.5'><path d='M14 0 L28 8.08 L28 24.25 L14 32.33 L0 24.25 L0 8.08 Z M14 32.33 L14 48.5' fill='none' stroke='%23000' stroke-width='1'/></svg>");}
+  .pilots{display:flex;gap:0;margin:4px 0 8px;flex-wrap:wrap}
+  .pilots button{font:700 12px Bahnschrift,"Arial Narrow",sans-serif;font-stretch:condensed;letter-spacing:.08em;
+     background:#000;color:var(--pc);border:1px solid var(--pc);padding:5px 12px;margin-right:-1px;cursor:pointer;text-transform:uppercase}
+  .pilots button.on{background:var(--pc);color:#000}
+  .logo-slot{display:flex;align-items:center;justify-content:center;width:64px;margin:4px 6px 4px 4px;
+     border:1px dashed var(--org);color:var(--org);font-size:9px;line-height:1.1;text-align:center;letter-spacing:.06em}
+  .card .logo-slot{position:absolute;right:16px;top:16px;width:84px;height:84px;border-color:#666;color:#888;margin:0}
+  .e-head{position:relative;display:flex;align-items:stretch;border-bottom:2px solid var(--org);height:44px}
+  .e-title{background:var(--org);color:#000;padding:0 14px;display:flex;align-items:center;gap:10px;
+           clip-path:polygon(0 0,100% 0,calc(100% - 16px) 100%,0 100%);padding-right:30px}
+  .e-title .serif{font-size:25px;transform:scaleX(.74);line-height:1;color:#000}
+  .e-tabs{display:flex;align-items:flex-end;gap:2px;margin-left:8px}
+  .e-tab{padding:4px 14px;border:1px solid var(--line);border-bottom:0;color:var(--dim);text-transform:uppercase}
+  .e-tab.on{color:#000;background:var(--org2);border-color:var(--org2)}
+  .e-power{margin-left:auto;display:flex;align-items:center;gap:10px;padding:0 12px;color:var(--grn)}
+  .seg7{font-family:"Cascadia Mono",Consolas,monospace;font-size:20px;font-weight:700;color:var(--org);letter-spacing:.04em;
+        text-shadow:0 0 6px var(--org)}
+  .e-main{position:relative;display:grid;grid-template-columns:minmax(150px,205px) 1fr minmax(170px,225px);min-height:420px}
+  .e-col{border-right:1px solid var(--line);padding:8px;position:relative;background:rgba(0,0,0,.72)}
+  .e-col.r{border-right:0;border-left:1px solid var(--line)}
+  .lab{color:var(--org);text-transform:uppercase;font-weight:700;font-size:11px;display:flex;justify-content:space-between;
+       border-bottom:1px solid var(--line);padding-bottom:3px;margin-bottom:6px}
+  .lab em{font-style:normal;color:var(--dim);font-weight:400}
+  .cap{display:grid;grid-template-columns:10px 1fr auto;gap:7px;align-items:center;padding:5px 6px;margin-bottom:4px;
+       border:1px solid var(--line);clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%)}
+  .cap.sel{border-color:var(--org);background:rgba(255,152,48,.08)}
+  .lamp{width:9px;height:9px}
+  .lamp.q{border:1px solid var(--dim)} .lamp.r{background:var(--org);box-shadow:0 0 6px var(--org)}
+  .lamp.d{background:var(--grn);border-radius:50%} .lamp.f{background:var(--red);transform:rotate(45deg)}
+  .cap .n{color:var(--stl);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.02em}
+  .cap .m{color:var(--dim);font-size:10px}
+  .cap .s{font-size:10px;text-transform:uppercase}
+  .e-center{position:relative;display:flex;flex-direction:column;padding:8px;gap:6px;background:rgba(0,0,0,.6)}
+  .modes{display:flex;gap:0}
+  .mbtn{border:1px solid var(--org);color:var(--org);padding:2px 10px;text-transform:uppercase;font-weight:700}
+  .mbtn.on{background:var(--org);color:#000}
+  .views{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:8px;min-height:190px}
+  .vw{position:relative;border:1px solid var(--line)}
+  .vw.src{background:linear-gradient(180deg,transparent 58%,rgba(0,0,0,.35) 58%),repeating-linear-gradient(90deg,#3d4650 0 14px,#2a3037 14px 22px,#55606b 22px 30px,#232830 30px 44px) 0 58%/100% 42% no-repeat,linear-gradient(170deg,#8a9aac,#4b5866 55%,#1b1f24);filter:saturate(.6)}
+  .vw.dep{background:linear-gradient(180deg,#30123b 0%,#4662d7 18%,#36aaf9 32%,#1ae4b6 46%,#72fe5e 58%,#c8ef34 68%,#faba39 78%,#f66b19 88%,#ca2a04 96%,#7a0403 100%)}
+  .brk{position:absolute;width:14px;height:14px;border-color:var(--org);border-style:solid}
+  .brk.tl{left:-1px;top:-1px;border-width:2px 0 0 2px}.brk.tr{right:-1px;top:-1px;border-width:2px 2px 0 0}
+  .brk.bl{left:-1px;bottom:-1px;border-width:0 0 2px 2px}.brk.br{right:-1px;bottom:-1px;border-width:0 2px 2px 0}
+  .vtag{position:absolute;left:6px;top:5px;background:#000;color:var(--org);padding:0 5px;font-size:10px;text-transform:uppercase}
+  .scale{position:absolute;right:6px;top:22px;bottom:30px;width:7px;background:linear-gradient(180deg,#30123b,#4662d7,#1ae4b6,#c8ef34,#f66b19,#7a0403);border:1px solid #000}
+  .ro{position:absolute;right:6px;bottom:6px;background:#000;color:var(--grn);padding:1px 6px;font-size:11px}
+  .tline{height:24px;border:1px solid var(--line);position:relative;background:#000}
+  .tline .ready{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(90deg,var(--blu) 0 3px,transparent 3px 5px);opacity:.8}
+  .tline .ph{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--org)}
+  .ticks{position:absolute;inset:auto 0 0 0;height:6px;background:repeating-linear-gradient(90deg,transparent 0 19px,var(--dim) 19px 20px)}
+  .trans{display:flex;align-items:center;gap:4px}
+  .tb{white-space:nowrap;border:1px solid var(--org);color:var(--org);padding:1px 8px;font-weight:700}
+  .tb.play{background:var(--org);color:#000}
+  .sec{border:1px solid var(--line);padding:6px 7px;margin-bottom:7px;position:relative;
+       clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%)}
+  .row{display:flex;justify-content:space-between;align-items:center;margin:4px 0;color:var(--stl);font-size:11px;letter-spacing:.03em}
+  .fld{border:1px solid var(--dim);color:var(--org);padding:0 6px;min-width:52px;text-align:right;background:#000}
+  .fld.w{min-width:104px;text-align:left}
+  .ok{color:var(--grn);font-size:10px}
+  .segs{display:flex}.segs span{border:1px solid var(--dim);padding:0 6px;color:var(--dim);margin-left:-1px}
+  .segs span.on{background:var(--org);border-color:var(--org);color:#000}
+  .sw{width:28px;height:12px;border:1px solid var(--org);position:relative}
+  .sw::after{content:"";position:absolute;right:1px;top:1px;width:12px;height:8px;background:var(--org)}
+  .sw.off{border-color:var(--dim)}.sw.off::after{left:1px;right:auto;background:var(--dim)}
+  .e-foot{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:8px 10px;
+          border-top:2px solid var(--org);background:#000}
+  .go{background:var(--org);color:#000;font-weight:800;padding:6px 16px;text-transform:uppercase;font-size:13px;
+      clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);padding-right:24px}
+  .abort{border:1px solid var(--red);color:var(--red);padding:5px 12px;font-weight:700;text-transform:uppercase}
+  .bars{display:flex;flex-direction:column;gap:3px}
+  .seg{height:9px;display:grid;grid-template-columns:repeat(40,1fr);gap:2px}
+  .seg i{background:var(--line)}.seg i.on{background:var(--org)}
+  .seg.q{height:4px}.seg.q i.on{background:var(--grn)}
+  .ptxt{display:flex;justify-content:space-between;color:var(--stl);font-size:11px}
+  
+
+  .card{background:#000;padding:26px 28px 22px;margin:8px 0;position:relative;border:1px solid #222}
+  .card .l1{font-size:22px;color:#fff;transform:scaleX(.72)}
+  .card .l2{font-size:64px;color:#fff;line-height:.95;transform:scaleX(.62);display:block}
+  .card .l3{font-size:30px;color:#fff;transform:scaleX(.7);display:block;margin-top:4px}
+  .alert{background:#000;border:2px solid var(--red);margin:8px 0;padding:0}
+  .alert .hz{height:12px;background:repeating-linear-gradient(-45deg,var(--red) 0 12px,#000 12px 24px)}
+  .alert .in{padding:12px 16px;color:var(--red);font-family:Bahnschrift,"Arial Narrow",sans-serif;font-stretch:condensed}
+  .alert .big{font-size:34px;font-weight:800;letter-spacing:.12em}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;margin:8px 0}
+  .chip{border:1px solid var(--border);border-radius:6px;overflow:hidden;font-size:12px}
+  .chip i{display:block;height:32px}.chip div{padding:5px 8px}.chip small{color:var(--muted-foreground);display:block}
+
+  /* ---- v3: real logo + subtle graphic details ---- */
+  .nerv{background:url("data:image/png;base64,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") center/contain no-repeat}
+  .e-logo{width:38px;margin:4px 4px 4px 8px}
+  .card .nerv{position:absolute;right:18px;top:18px;width:74px;height:86px;opacity:.95}
+  .barcode{width:54px;height:16px;align-self:center;margin-left:10px;opacity:.55;
+     background:repeating-linear-gradient(90deg,var(--org) 0 1px,transparent 1px 3px,var(--org) 3px 5px,transparent 5px 6px,var(--org) 6px 7px,transparent 7px 10px)}
+  .reg{position:absolute;width:7px;height:7px;opacity:.6;pointer-events:none}
+  .reg::before,.reg::after{content:"";position:absolute;background:var(--dim)}
+  .reg::before{left:3px;top:0;width:1px;height:7px}.reg::after{top:3px;left:0;height:1px;width:7px}
+  .pid{position:absolute;right:6px;bottom:4px;font-size:8px;color:var(--dim);opacity:.8;letter-spacing:.12em}
+  .vlab{position:absolute;left:1px;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;font-size:8px;
+     color:var(--dim);letter-spacing:.3em;opacity:.7}
+  .ruler{height:7px;margin:-2px 0 0;opacity:.6;
+     background:repeating-linear-gradient(90deg,var(--dim) 0 1px,transparent 1px 10px),
+                repeating-linear-gradient(90deg,var(--org) 0 1px,transparent 1px 50px);
+     background-size:100% 3px,100% 7px;background-repeat:no-repeat;background-position:0 100%,0 0}
+  .scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px)}
+  .hatch{width:34px;align-self:stretch;opacity:.35;background:repeating-linear-gradient(-45deg,var(--org) 0 2px,transparent 2px 7px)}
+  .notch{position:absolute;top:-1px;left:22px;width:26px;height:3px;background:var(--org)}
+  .micro{font-size:8px;color:var(--dim);letter-spacing:.14em;opacity:.85}
+
+  /* ---- End of Evangelion theme ---- */
+  .eoe{--ink:#0d0b26;--pan:#120f30;--ln:#2c2860;--sand:#F3EAD3;--lav:#B9A8F0;--coral:#F27C6B;--cross:#7CF2A6;
+       --gold:#F2C46D;--alrt:#FF3D6E;--mute:#8C86B8;
+       background:var(--ink);color:var(--sand);margin:8px 0 6px;position:relative;overflow:hidden;
+       font-family:Bahnschrift,"Arial Narrow",sans-serif;font-stretch:condensed;font-size:12px;letter-spacing:.05em;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+  .stars{position:absolute;inset:0;pointer-events:none;opacity:.55;
+     background-image:radial-gradient(1px 1px at 12% 18%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 37% 8%,#fff 50%,transparent 51%),
+       radial-gradient(1.5px 1.5px at 61% 22%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 83% 12%,#fff 50%,transparent 51%),
+       radial-gradient(1px 1px at 92% 31%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 24% 41%,#fff 50%,transparent 51%),
+       radial-gradient(1px 1px at 71% 47%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 5% 60%,#fff 50%,transparent 51%),
+       radial-gradient(1px 1px at 48% 63%,#fff 50%,transparent 51%);background-size:340px 260px}
+  .x-head{position:relative;height:50px;display:flex;align-items:center;gap:12px;padding:0 12px;
+     background:linear-gradient(180deg,#1b1a6e 0%,#3a2f8f 55%,#7a4fa6 100%)}
+  .x-head::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;
+     background:linear-gradient(90deg,#3b2f8f,#c87bb4 35%,#F6B3A0 55%,#E8505B 80%,#7d3337)}
+  .x-title{font-size:26px;color:var(--sand);transform:scaleX(.74);text-shadow:0 0 18px rgba(243,234,211,.35)}
+  .x-tabs{display:flex;gap:2px;align-self:flex-end;margin-bottom:3px}
+  .x-tab{padding:3px 12px;color:var(--lav);border:1px solid rgba(185,168,240,.35);border-bottom:0;text-transform:uppercase}
+  .x-tab.on{background:var(--sand);color:var(--ink)}
+  .x-eta{margin-left:auto;font-family:"Cascadia Mono",Consolas,monospace;font-size:19px;color:var(--sand);letter-spacing:.04em}
+  .x-main{position:relative;display:grid;grid-template-columns:minmax(150px,205px) 1fr minmax(170px,225px);min-height:380px}
+  .x-col{position:relative;padding:8px;border-right:1px solid var(--ln);background:rgba(18,15,48,.82)}
+  .x-col.r{border-right:0;border-left:1px solid var(--ln)}
+  .x-lab{color:var(--lav);text-transform:uppercase;font-weight:700;font-size:11px;display:flex;justify-content:space-between;
+     border-bottom:1px solid var(--ln);padding-bottom:3px;margin-bottom:6px}
+  .x-lab em{font-style:normal;color:var(--mute);font-weight:400}
+  .x-row{display:grid;grid-template-columns:12px 1fr auto;gap:7px;align-items:center;padding:5px 6px;margin-bottom:4px;border:1px solid var(--ln)}
+  .x-row.sel{border-color:var(--coral);background:rgba(242,124,107,.08)}
+  .x-row .n{color:var(--sand);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .x-row .m{color:var(--mute);font-size:10px}.x-row .s{font-size:10px;text-transform:uppercase}
+  .cross{position:relative;width:11px;height:13px;display:inline-block}
+  .cross::before,.cross::after{content:"";position:absolute;background:var(--cross);box-shadow:0 0 5px var(--cross)}
+  .cross::before{left:5px;top:0;width:1.5px;height:13px}.cross::after{left:1px;top:4px;width:9px;height:1.5px}
+  .dot-run{width:9px;height:9px;background:var(--coral);box-shadow:0 0 6px var(--coral)}
+  .dot-q{width:9px;height:9px;border:1px solid var(--mute)}
+  .dot-f{width:8px;height:8px;background:var(--alrt);transform:rotate(45deg)}
+  .x-center{position:relative;display:flex;flex-direction:column;gap:6px;padding:8px;background:rgba(13,11,38,.7)}
+  .x-modes span{border:1px solid var(--lav);color:var(--lav);padding:2px 10px;margin-right:-1px;text-transform:uppercase;font-weight:700}
+  .x-modes span.on{background:var(--lav);color:var(--ink)}
+  .x-views{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:8px;min-height:180px}
+  .x-vw{position:relative;border:1px solid var(--ln)}
+  .x-vw .brk{border-color:var(--lav)}
+  .x-tl{height:24px;border:1px solid var(--ln);position:relative;background:#09081c}
+  .x-tl .ready{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(90deg,var(--cross) 0 2px,transparent 2px 5px);opacity:.7}
+  .x-tl .ph{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--sand)}
+  .x-tl .cross{position:absolute;top:5px}
+  .x-tb{border:1px solid var(--lav);color:var(--lav);padding:1px 8px;white-space:nowrap}
+  .x-tb.play{background:var(--sand);border-color:var(--sand);color:var(--ink)}
+  .x-sec{border:1px solid var(--ln);padding:6px 7px;margin-bottom:7px}
+  .x-sec .row{color:var(--sand)} .x-fld{border:1px solid var(--mute);color:var(--sand);padding:0 6px;min-width:52px;text-align:right}
+  .x-fld.w{min-width:104px;text-align:left}
+  .x-segs span{border:1px solid var(--mute);padding:0 6px;color:var(--mute);margin-left:-1px}
+  .x-segs span.on{background:var(--lav);border-color:var(--lav);color:var(--ink)}
+  .x-sw{width:28px;height:12px;border:1px solid var(--coral);position:relative;border-radius:6px}
+  .x-sw::after{content:"";position:absolute;right:1px;top:1px;width:10px;height:8px;border-radius:4px;background:var(--coral)}
+  .x-sw.off{border-color:var(--mute)}.x-sw.off::after{left:1px;right:auto;background:var(--mute)}
+  .x-foot{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px 12px 14px;
+     background:linear-gradient(180deg,#7d3337 0%,#c4545a 45%,#E8686A 100%)}
+  .x-foot::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(180deg,#f6c1ad,#F3EAD3)}
+  .shard{position:absolute;bottom:5px;background:#3b3f55;opacity:.55}
+  .x-go{background:var(--sand);color:var(--ink);font-weight:800;padding:6px 16px;text-transform:uppercase;font-size:13px}
+  .x-abort{border:1px solid var(--sand);color:var(--sand);padding:5px 12px;font-weight:700;text-transform:uppercase}
+  .x-bar{height:8px;background:rgba(13,11,38,.55);position:relative}
+  .x-bar i{position:absolute;left:0;top:0;bottom:0;background:var(--sand)}
+  .x-bar.q{height:3px;margin-top:3px}.x-bar.q i{background:var(--cross)}
+  .x-card{position:relative;overflow:hidden;padding:26px 28px 40px;background:linear-gradient(180deg,#1b1a6e,#4a3a9a 55%,#b07ab0 82%,#E8686A 82%,#E8686A 94%,#F3EAD3 94%)}
+  .x-card .serif{color:var(--sand)}
+  .x-card .nerv{position:absolute;right:18px;top:18px;width:62px;height:72px;opacity:.9}
+  @media (max-width:640px){.e-main{grid-template-columns:1fr}.e-col{display:none}.two{grid-template-columns:1fr}}
+</style></head>
+<body><div class="brief">
+<h1>Depth Pro 2: Evangelion-inspired UI brief <span style="font-size:13px;color:var(--muted-foreground)">v3</span></h1>
+<p class="sub">For review. This would be an <b>additional theme</b> for the new Qt app: same layout, features and behaviour, a different visual language. Nothing changes until you approve.</p>
+
+<details open><summary>1. Proposed look<span class="tag">mockup · click a scheme to recolour it</span></summary><div class="body">
+<div id="pilotScope" class="evas" data-pilot="shinji">
+<div class="pilots">
+  <button style="--pc:#FF9830" data-p="nerv">Command orange</button>
+  <button class="on" style="--pc:#A77BF0" data-p="shinji">Shinji · Unit-01</button>
+  <button style="--pc:#FF4B2B" data-p="asuka">Asuka · Unit-02</button>
+  <button style="--pc:#5B9BFF" data-p="rei">Rei · Unit-00</button>
+</div>
+<div class="eva">
+  <div class="hexbg"></div>
+  <div class="e-head"><span class="scan"></span>
+    <div class="nerv e-logo" title="NERV logo (assets/logo/nerv_logo.png)"></div>
+    <div class="e-title"><span class="serif">DEPTH PRO 2</span><span class="mono" style="font-size:10px;color:#000;opacity:.7">DEPTH ANALYSIS SYSTEM</span></div><div class="barcode"></div>
+    <div class="e-tabs"><span class="e-tab on">RENDER</span><span class="e-tab">RENDER GUIDE</span></div>
+    <div class="e-power"><span>GPU MEMORY</span><span class="mono" style="color:var(--grn)">2.6 / 32 GB</span><span class="seg7">04:55.62</span></div>
+  </div>
+  <div class="e-main">
+    <div class="e-col"><span class="notch"></span><span class="reg" style="left:3px;top:3px"></span><span class="reg" style="right:3px;bottom:3px"></span><span class="pid mono">SYS.01</span>
+      <div class="lab">QUEUE <em>04 UNITS</em></div>
+      <div class="cap sel"><span class="lamp r"></span><div><div class="n">SHOT010_PLATE.####.EXR</div><div class="m mono">3840×2160 · 25 · 96</div></div><span class="s" style="color:var(--org)">42%</span></div>
+      <div class="cap"><span class="lamp q"></span><div><div class="n">A003C012_DRONE.MOV</div><div class="m mono">1920×1080 · 23.976</div></div><span class="s" style="color:var(--dim)">STANDBY</span></div>
+      <div class="cap"><span class="lamp q"></span><div><div class="n">SET_REF_WIDE.JPG</div><div class="m mono">4032×3024 · STILL</div></div><span class="s" style="color:var(--dim)">STANDBY</span></div>
+      <div class="cap"><span class="lamp d"></span><div><div class="n">SHOT005_BG.MOV</div><div class="m mono">2048×1080 · 24</div></div><span class="s" style="color:var(--grn)">COMPLETE</span></div>
+      <div class="cap"><span class="lamp f"></span><div><div class="n">CORRUPT_CLIP.MOV</div><div class="m mono">CAN'T READ</div></div><span class="s" style="color:var(--red)">REJECTED</span></div>
+    </div>
+    <div class="e-center"><span class="vlab mono">VIEWER · 02</span>
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="modes"><span class="mbtn on">SIDE</span><span class="mbtn">WIPE</span><span class="mbtn">DEPTH</span></div>
+        <span class="mono" style="margin-left:auto;color:var(--grn);font-size:11px">FOCAL 1558 PX (35.0 MM) · 5.8–62 M · SKY 31%</span>
+      </div>
+      <div class="ruler"></div>
+      <div class="views">
+        <div class="vw src"><span class="brk tl"></span><span class="brk tr"></span><span class="brk bl"></span><span class="brk br"></span><span class="vtag">SOURCE · ACESCG</span></div>
+        <div class="vw dep"><span class="brk tl"></span><span class="brk tr"></span><span class="brk bl"></span><span class="brk br"></span><span class="vtag">DEPTH · PREVIEW</span><span class="scale"></span><span class="ro mono">X 1840 Y 610 · 14.20 M</span></div>
+      </div>
+      <div class="tline"><span class="ready" style="left:20%;width:12%"></span><span class="ph" style="left:26%"></span><span class="ticks"></span></div>
+      <div class="trans"><span class="tb">|◀</span><span class="tb">◀◀</span><span class="tb">◀</span><span class="tb play">▶</span><span class="tb">▶</span><span class="tb">▶▶</span><span class="tb">▶|</span>
+        <span class="seg7" style="font-size:16px;margin-left:8px">1027</span><span class="mono" style="color:var(--dim);white-space:nowrap">/ 1001–1096</span>
+        <span style="margin-left:auto;color:var(--stl)">AUTO DEPTH ± <span class="fld mono" style="min-width:20px">5</span></span></div>
+    </div>
+    <div class="e-col r"><span class="notch"></span><span class="reg" style="right:3px;top:3px"></span><span class="reg" style="left:3px;bottom:3px"></span><span class="pid mono">SYS.03</span>
+      <div class="sec"><div class="lab">SHOT <em>THIS JOB</em></div>
+        <div class="row">FOCAL LENGTH <span class="fld mono">35 MM</span></div>
+        <div class="row">FILMBACK <span class="fld w">ALEXA 35 OG</span></div>
+        <div class="ok mono">▶ MODEL USES 4802 PX · 43.6° H</div>
+        <div class="row">COLOURSPACE <span class="fld w">ACESCG</span></div>
+        <div class="row">FRAME RATE <span class="mono" style="color:var(--org)">25 · HEADER</span></div></div>
+      <div class="sec"><div class="lab">RENDER <em>ALL JOBS</em></div>
+        <div class="row">MODEL <span class="segs mono"><span>S</span><span>B</span><span>L</span><span class="on">H+</span></span></div>
+        <div class="row">CHUNKS <span class="segs mono"><span class="on">4</span><span>8</span><span>16</span></span></div>
+        <div class="row" style="color:var(--amb);font-size:10px">▲ 4K: 4-FRAME CHUNKS RECOMMENDED</div></div>
+      <div class="sec"><div class="lab">OUTPUT</div>
+        <div class="row">EXR DEPTH (Z, M) <span class="sw"></span></div>
+        <div class="row">16-BIT PNG <span class="sw"></span></div>
+        <div class="row">COLOUR MP4 <span class="sw off"></span></div>
+        <div class="row">SAVE TO <span class="fld w">NEXT TO SOURCE</span></div></div>
+    </div>
+  </div>
+  <div class="e-foot">
+    <div style="display:flex;gap:8px;align-items:stretch"><span class="hatch"></span><span class="go">ENGAGE RENDER</span><span class="abort">ABORT</span></div>
+    <div class="bars">
+      <div class="ptxt mono"><span>SHOT010_PLATE · 40 / 96 FR · 0.19 FPS</span><span>JOB 1 / 3 · QUEUE 06:40</span></div>
+      <div class="seg"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="seg q"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div style="text-align:right"><span class="mono" style="color:var(--grn)">CHECKS 3/3 ●●●</span><div class="micro mono">DP2 · BUILD 2026.11 · CUDA 12.8</div></div>
+  </div>
+</div>
+<p class="muted" style="font-size:12px"><b>New in v3:</b> your NERV logo in the header and on the title card, plus subtle details: a barcode strip by the title, scan lines in the header, corner registration marks, panel IDs (SYS.01–03), notches on panel tops, a vertical viewer caption, a tick ruler above the images, a hatched block by ENGAGE and a build microline. All sit at 35–80% opacity and never over the image itself.<br>Same three-panel layout you approved. The mockup is a quick HTML sketch: in the real app the title uses a proper heavy Mincho serif, compressed, and the timer uses 7-segment digits.</p>
+
+<div class="two">
+  <div class="card"><div class="nerv"></div><span class="serif l1">EPISODE / JOB 03</span><br><span class="serif l2">RENDER<br>COMPLETE</span><span class="serif l3">96 FRAMES. 4 MIN 12 S.</span></div>
+  <div class="alert"><div class="hz"></div><div class="in"><div class="big">WARNING</div><div class="mono" style="font-size:12px;letter-spacing:.04em">GPU MEMORY 30.1 / 32 GB · 4K WITH 8-FRAME CHUNKS WILL RUN OUT OF MEMORY<br>SWITCH TO 4-FRAME CHUNKS OR CLOSE OTHER GPU APPS</div></div><div class="hz"></div></div>
+</div>
+</div>
+<script>
+document.querySelectorAll('.pilots button').forEach(b=>b.onclick=()=>{
+  document.getElementById('pilotScope').dataset.pilot=b.dataset.p;
+  document.querySelectorAll('.pilots button').forEach(x=>x.classList.toggle('on',x===b));});
+</script>
+<p class="muted" style="font-size:12px">Left: a "title card" shown for about 1.5 s when the queue finishes (the show's black-and-white compressed serif cards). Right: hazard-striped warning panel for real problems only.</p>
+</div></details>
+
+<details open><summary>1b. New theme: End of Evangelion<span class="tag">third theme tab · new in v3</span></summary><div class="body">
+<div class="eoe">
+  <div class="stars"></div>
+  <div class="x-head">
+    <div class="nerv" style="width:34px;height:40px"></div>
+    <span class="serif x-title">DEPTH PRO 2</span>
+    <div class="x-tabs"><span class="x-tab on">RENDER</span><span class="x-tab">RENDER GUIDE</span></div>
+    <span class="cross" style="margin-left:22px;opacity:.6"></span><span class="cross" style="opacity:.35;transform:scale(.7)"></span>
+    <span class="x-eta">04:55.62</span>
+  </div>
+  <div class="x-main">
+    <div class="x-col">
+      <div class="x-lab">QUEUE <em>4 JOBS</em></div>
+      <div class="x-row sel"><span class="dot-run"></span><div><div class="n">SHOT010_PLATE.####.EXR</div><div class="m mono">3840×2160 · 25 · 96</div></div><span class="s" style="color:var(--coral)">42%</span></div>
+      <div class="x-row"><span class="dot-q"></span><div><div class="n">A003C012_DRONE.MOV</div><div class="m mono">1920×1080 · 23.976</div></div><span class="s" style="color:var(--mute)">WAITING</span></div>
+      <div class="x-row"><span class="dot-q"></span><div><div class="n">SET_REF_WIDE.JPG</div><div class="m mono">4032×3024 · STILL</div></div><span class="s" style="color:var(--mute)">WAITING</span></div>
+      <div class="x-row"><span class="cross"></span><div><div class="n">SHOT005_BG.MOV</div><div class="m mono">2048×1080 · 24</div></div><span class="s" style="color:var(--cross)">DONE</span></div>
+      <div class="x-row"><span class="dot-f"></span><div><div class="n">CORRUPT_CLIP.MOV</div><div class="m mono">CAN'T READ</div></div><span class="s" style="color:var(--alrt)">FAILED</span></div>
+    </div>
+    <div class="x-center">
+      <div style="display:flex;align-items:center;gap:10px"><span class="x-modes"><span class="on">SIDE</span><span>WIPE</span><span>DEPTH</span></span>
+        <span class="mono" style="margin-left:auto;color:var(--lav);font-size:11px">FOCAL 1558 PX (35.0 MM) · 5.8–62 M</span></div>
+      <div class="x-views">
+        <div class="x-vw vw src"><span class="brk tl"></span><span class="brk tr"></span><span class="brk bl"></span><span class="brk br"></span></div>
+        <div class="x-vw vw dep"><span class="brk tl"></span><span class="brk tr"></span><span class="brk bl"></span><span class="brk br"></span><span class="scale"></span></div>
+      </div>
+      <div class="x-tl"><span class="ready" style="left:20%;width:12%"></span><span class="cross" style="left:20%"></span><span class="cross" style="left:31%"></span><span class="ph" style="left:26%"></span></div>
+      <div style="display:flex;gap:4px;align-items:center"><span class="x-tb">|◀</span><span class="x-tb">◀</span><span class="x-tb play">▶</span><span class="x-tb">▶</span><span class="x-tb">▶|</span>
+        <span class="mono" style="font-size:16px;margin-left:8px;color:var(--sand)">1027</span><span class="mono" style="color:var(--mute);white-space:nowrap">/ 1001–1096</span></div>
+    </div>
+    <div class="x-col r">
+      <div class="x-sec"><div class="x-lab">SHOT <em>THIS JOB</em></div>
+        <div class="row">FOCAL LENGTH <span class="x-fld mono">35 MM</span></div>
+        <div class="row">FILMBACK <span class="x-fld w">ALEXA 35 OG</span></div>
+        <div class="mono" style="color:var(--cross);font-size:10px">MODEL USES 4802 PX · 43.6° H</div></div>
+      <div class="x-sec"><div class="x-lab">RENDER <em>ALL JOBS</em></div>
+        <div class="row">MODEL <span class="x-segs mono"><span>S</span><span>B</span><span>L</span><span class="on">H+</span></span></div>
+        <div class="row">CHUNKS <span class="x-segs mono"><span class="on">4</span><span>8</span><span>16</span></span></div>
+        <div class="row" style="color:var(--gold);font-size:10px">▲ 4K: 4-FRAME CHUNKS RECOMMENDED</div></div>
+      <div class="x-sec"><div class="x-lab">OUTPUT</div>
+        <div class="row">EXR DEPTH (Z, M) <span class="x-sw"></span></div>
+        <div class="row">16-BIT PNG <span class="x-sw"></span></div>
+        <div class="row">COLOUR MP4 <span class="x-sw off"></span></div></div>
+    </div>
+  </div>
+  <div class="x-foot"><span class="shard" style="left:6px;width:12px;height:30px;transform:rotate(-8deg)"></span><span class="shard" style="left:24px;width:8px;height:18px;transform:rotate(6deg)"></span><span class="shard" style="right:10px;width:13px;height:26px;transform:rotate(7deg)"></span><span class="shard" style="right:30px;width:7px;height:14px;transform:rotate(-5deg)"></span>
+    <div style="display:flex;gap:8px;position:relative"><span class="x-go">RENDER</span><span class="x-abort">CANCEL</span></div>
+    <div style="position:relative"><div class="mono" style="display:flex;justify-content:space-between;font-size:11px;color:var(--sand)"><span>SHOT010_PLATE · 40 / 96 FR · 0.19 FPS</span><span>JOB 1 / 3 · QUEUE 06:40</span></div>
+      <div class="x-bar"><i style="width:42%"></i></div><div class="x-bar q"><i style="width:18%"></i></div></div>
+    <span class="mono" style="position:relative;color:var(--sand)">CHECKS 3/3</span>
+  </div>
+</div>
+<div class="two" style="margin-top:8px">
+  <div class="x-card"><div class="stars"></div><div class="nerv"></div><span class="serif l1" style="font-size:22px;transform:scaleX(.72)">JOB 03</span><br><span class="serif" style="font-size:60px;line-height:.95;transform:scaleX(.62);display:block">RENDER<br>COMPLETE</span></div>
+  <div style="font-size:13px;line-height:1.55">
+    <p style="margin:0 0 6px"><b>Mood:</b> the calm after the end. Night sky, red sea, pale sand, crosses of light. Quieter and softer than the console theme.</p>
+    <ul style="margin:0;padding-left:18px">
+      <li><b>Header</b> = the night sky: indigo to violet, faint stars, and a thin <b>horizon line</b> fading violet → pink → red.</li>
+      <li><b>Footer</b> = the red sea with a strip of pale sand at the bottom, and a few dark <b>monolith shards</b> at its edges.</li>
+      <li><b>Crosses of light</b> (from your first reference) are the "done" marker: finished jobs, depth-ready frames on the timeline, and a couple of faint ones in the sky.</li>
+      <li>Softer shapes: thin borders, rounded toggles, no hazard stripes. Alerts are a hot pink-red with a ◆ shape.</li>
+      <li>Motion is slow and eased: stars twinkle very slightly (off with Reduce motion). The finish card fades in over the sea gradient.</li>
+    </ul>
+  </div>
+</div>
+<p class="muted" style="font-size:12px">Built from the scene's colours and setting only. No characters and no giant face: drawing the show's characters would copy their artwork, and a face in the background would compete with your footage.</p>
+<table class="t">
+<tr><th>Role</th><th>Colour</th><th>On the night background</th></tr>
+<tr><td>Text, primary button</td><td><span style="color:#F3EAD3">■</span> pale sand #F3EAD3</td><td>16:1</td></tr>
+<tr><td>Labels, selected modes</td><td><span style="color:#B9A8F0">■</span> lavender #B9A8F0 (from the face / sky)</td><td>9.1:1</td></tr>
+<tr><td>Running, toggles</td><td><span style="color:#F27C6B">■</span> sea coral #F27C6B</td><td>7.2:1</td></tr>
+<tr><td>Done, depth ready, data OK</td><td><span style="color:#7CF2A6">■</span> cross green #7CF2A6</td><td>13.8:1</td></tr>
+<tr><td>Caution</td><td><span style="color:#F2C46D">■</span> dusk gold #F2C46D</td><td>11.8:1</td></tr>
+<tr><td>Alert</td><td><span style="color:#FF3D6E">■</span> hot pink-red #FF3D6E + ◆</td><td>5.6:1</td></tr>
+<tr><td>Background / panels</td><td><span style="color:#0d0b26">■</span> night #0D0B26 / #120F30</td><td>–</td></tr>
+</table>
+</div></details>
+
+<details><summary>2. What we took from the show<span class="tag">research summary</span></summary><div class="body">
+<ul>
+  <li><b>Typography is the identity.</b> Director Hideaki Anno picked <b>Matisse EB</b>, an extra-bold Japanese Mincho serif from Fontworks, for title cards. It's usually <b>mechanically compressed</b> (squeezed horizontally) into tight, interlocking blocks: crude white type on flat black. It's paired with <b>all-caps compressed Helvetica</b> on the NERV HUD screens. A squeezed Times appears on some English cards. <span class="muted">(Peiran Tan, <a href="https://fontsinuse.com/uses/28760/neon-genesis-evangelion">Fonts In Use</a>)</span></li>
+  <li><b>Colour means something, it isn't decoration.</b> The screens are black with a green hexagonal grid. Orange is the console body text, red means alert, and green means nominal. "Pattern Blue" means a target is confirmed as an Angel, and orange means the system can't classify it. <span class="muted">(<a href="https://github.com/JimmyToluene/magi-terminal">magi-terminal</a> palette notes)</span></li>
+  <li><b>Command-centre instruments:</b> the MAGI three-computer vote display, the five-minute countdown on internal power in 7-segment digits, sync-ratio graphs, warning screens with hazard stripes, "SOUND ONLY" monoliths, and bilingual EN / JP labels.</li>
+  <li><b>Dense but disciplined:</b> one huge element (title, numeral) next to tiny dense captions; repeated modular arrays; hard edges; negative space for tension.</li>
+  <li><b>Motion is mechanical:</b> abrupt panel swaps, flash frames, alerts that pulse in steps. No smooth floating glows.</li>
+</ul>
+<p class="muted">The aim is <b>inspired by</b>, not a copy. No NERV logo, no show artwork, no character names. The show's look is used as a design language for a real tool.</p>
+</div></details>
+
+<details><summary>3. Visual system<span class="tag">colour · type · shapes · motion</span></summary><div class="body">
+<div class="pal">
+  <div class="chip"><i style="background:#000"></i><div>Void black<small>#000000 canvas</small></div></div>
+  <div class="chip"><i style="background:#0f2a16"></i><div>Hex grid<small>#123A1D, faint</small></div></div>
+  <div class="chip"><i style="background:#FF9830"></i><div>Command orange<small>#FF9830 main UI</small></div></div>
+  <div class="chip"><i style="background:#41D35A"></i><div>Phosphor green<small>#41D35A data / OK</small></div></div>
+  <div class="chip"><i style="background:#FF2A1F"></i><div>Alert red<small>#FF2A1F errors only</small></div></div>
+  <div class="chip"><i style="background:#FFB000"></i><div>Caution amber<small>#FFB000 warnings</small></div></div>
+  <div class="chip"><i style="background:#3FA9F5"></i><div>Pattern blue<small>#3FA9F5 "depth ready"</small></div></div>
+  <div class="chip"><i style="background:#C9C7BE"></i><div>Steel<small>#C9C7BE values / names</small></div></div>
+</div>
+<ul>
+  <li><b>Colour jobs:</b> orange = the interface itself; green = live data and OK; amber = caution; red = errors and abort only; blue = depth computed and ready. State is always shown by <b>shape and word too</b> (■ running, ● done, ◆ failed, □ standby), so red and green never carry meaning alone.</li>
+  <li><b>Type, three roles:</b>
+    <ul>
+      <li><b>Display serif</b> (title, title cards): <i>Shippori Mincho B1 ExtraBold</i>, a free (OFL) heavy Mincho that is the closest match to Matisse EB and would be bundled with the app. It's compressed to 62–75% width. Matisse itself is a paid Fontworks font; it can be dropped in if you own a licence.</li>
+      <li><b>Labels</b>: <i>Bahnschrift Condensed</i> (ships with Windows), ALL CAPS, wide spacing. This is the compressed-Helvetica role.</li>
+      <li><b>Numbers and data</b>: <i>Cascadia Mono</i> (already used), plus drawn <b>7-segment digits</b> for the ETA timer and frame counter.</li>
+    </ul>
+  </li>
+  <li><b>Shapes:</b> square corners with 45° chamfers on panels and buttons, orange corner brackets around the viewer, a faint green hex grid behind panels (off over images), and hazard stripes only on warnings. No rounded corners, no shadows.</li>
+  <li><b>Buttons:</b> flat. Primary = solid orange with a slanted end; secondary = orange outline; destructive = red outline. <b>The iOS glass buttons are dropped in this theme</b>, because translucent rounded glass contradicts the hard flat look. The Graphite theme keeps them.</li>
+  <li><b>Motion:</b> stepped, not eased. Panels switch instantly, alerts blink in hard on/off steps (max 2 Hz), and progress fills in segments. The finish title card cuts in for about 1.5 s and can be turned off. Nothing animates over the image.</li>
+  <li><b>Readability:</b> orange #FF9830 on black is 9.6:1, green 9.9:1, steel 13:1. Long hints and log text stay in sentence case; only labels are all caps.</li>
+</ul></div></details>
+
+<details open><summary>3b. Pilot colour schemes and logo<span class="tag">new in v2</span></summary><div class="body">
+<p>Each pilot gets a colour scheme taken from <b>their EVA unit's armour</b>. You choose the scheme in Settings; it changes colours only, never the layout. <b>Command orange</b> stays available as the neutral scheme.</p>
+<table class="t">
+<tr><th>Scheme</th><th>Interface (main)</th><th>Data / OK</th><th>Alert</th><th>Caution</th><th>Depth ready</th></tr>
+<tr><td><b>Shinji: Unit-01</b><br><span class="muted">purple armour, lime-green trim</span></td>
+  <td><span style="color:#A77BF0">■</span> purple #A77BF0 · 6.7:1</td><td><span style="color:#9BE34A">■</span> lime #9BE34A · 13.5:1</td>
+  <td><span style="color:#FF2A1F">■</span> red #FF2A1F · 5.6:1</td><td><span style="color:#FFB000">■</span> amber #FFB000</td><td><span style="color:#5FD3F0">■</span> cyan #5FD3F0</td></tr>
+<tr><td><b>Asuka: Unit-02</b><br><span class="muted">red armour, orange trim</span></td>
+  <td><span style="color:#FF4B2B">■</span> red #FF4B2B · 6.3:1</td><td><span style="color:#FF9A3C">■</span> orange #FF9A3C · 9.9:1</td>
+  <td><span style="color:#F6E201">■</span> <b>yellow</b> #F6E201 · 15.8:1</td><td><span style="color:#FFD27A">■</span> pale amber #FFD27A</td><td><span style="color:#5FD3F0">■</span> cyan #5FD3F0</td></tr>
+<tr><td><b>Rei: Unit-00</b><br><span class="muted">blue and white armour (after its rebuild)</span></td>
+  <td><span style="color:#5B9BFF">■</span> blue #5B9BFF · 7.6:1</td><td><span style="color:#E8EEF5">■</span> white #E8EEF5 · 18:1</td>
+  <td><span style="color:#FF2A1F">■</span> red #FF2A1F · 5.6:1</td><td><span style="color:#F6C700">■</span> yellow #F6C700</td><td><span style="color:#7FE0FF">■</span> ice #7FE0FF</td></tr>
+</table>
+<ul>
+  <li><b>Asuka's scheme moves alerts to yellow-and-black hazard stripes</b>, because her interface colour is already red. Alerts must still stand out from everything else.</li>
+  <li>Every colour reads at least 5.6:1 on black (brief minimum 4.5:1). Buttons use black text on the scheme colour: at least 6.3:1.</li>
+  <li>The hex grid behind the panels takes a dark tint of each scheme. The <b>depth preview keeps Turbo</b> in every scheme (decision C1).</li>
+  <li>Status still uses shape plus word as well as colour, so no scheme depends on colour alone.</li>
+</ul>
+<p><b>NERV logo (v3: your PNG is in place).</b> Saved to <code>DepthPro2App\assets\logo\nerv_logo.png</code>; the mockups now show it. Placement as before: top-left of the header (shown in its original red) and top-right of the title card. <s>It goes top-left in the header and top-right on the finish title card (dashed boxes in the mockup). The logo is Khara's trademarked artwork, so <b>I won't redraw it</b>. Instead the app loads a logo file you supply (PNG with transparency, or SVG) from <code>DepthPro2App\assets\logo</code>. The header shows it at 32 px high in its original colours, and the title card at about 84 px. Without a file the slot stays empty, with no placeholder. Fine for your own copy of the app; it shouldn't go into anything you share.</s> Personal use only: don't include it in anything you share.</p>
+</div></details>
+
+<details><summary>4. Show elements mapped to real app functions<span class="tag">functional, not decoration</span></summary><div class="body">
+<table class="t">
+<tr><th>From the show</th><th>In Depth Pro 2</th></tr>
+<tr><td>Internal power countdown (7-segment)</td><td>Render <b>time left</b> in the header as a 7-segment countdown. It turns amber in the last minute and shows "EXTERNAL" when idle.</td></tr>
+<tr><td>Capsule / status racks with lamps</td><td><b>Queue rows</b>: lamp shape + word (STANDBY, %, COMPLETE, REJECTED, ABORTED).</td></tr>
+<tr><td>Pattern Blue</td><td><b>Depth-ready</b> frames on the timeline and the "depth ready" lamp use blue. Orange means "pending".</td></tr>
+<tr><td>MAGI three-way vote</td><td>Small <b>pre-render check</b> in the footer, three lamps:
+  <ul>
+    <li>GPU memory OK for this resolution and chunk size</li>
+    <li>output folder writable</li>
+    <li>lens complete</li>
+  </ul>
+  3/3 lets you render. A failed check shows red with the reason, and you can still render anyway.</td></tr>
+<tr><td>Warning screens, hazard stripes</td><td><b>Real warnings only</b>: GPU memory nearly full, 4K with 8-frame chunks, unreadable file, render failed.</td></tr>
+<tr><td>Title cards</td><td>A <b>title card when the queue finishes</b> (or is aborted), plus the app title.</td></tr>
+<tr><td>Bilingual labels</td><td>Optional small Japanese captions under section titles (e.g. 出力 under OUTPUT). Off by default.</td></tr>
+<tr><td>Sync-ratio graphs</td><td>Optional mini <b>speed graph</b> (fps over time) next to the progress bar.</td></tr>
+</table>
+<p class="muted">Wording: buttons and statuses get terse console words (ENGAGE RENDER, ABORT, STANDBY, COMPLETE, REJECTED). The tooltip says plainly what each one does.</p>
+</div></details>
+
+<details open><summary>5. Decisions<span class="tag">v3: your answers recorded, three new ones</span></summary><div class="body">
+<table class="t">
+<tr><th style="width:26%">Decision</th><th>Status</th></tr>
+<tr><td>A–E</td><td>✔ A1 second theme · B1 inspired wording · C1 Turbo preview · D keep all extras · E same team</td></tr>
+<tr><td>F–H</td><td>✔ F1 unit armour colours · G1 Shinji / Unit-01 default · H1 your logo in header + title card</td></tr>
+<tr><td><b>I. Theme tabs</b></td><td><b>1. Three themes in Settings: Graphite / Evangelion / End of Evangelion</b><span class="rec">RECOMMENDED</span>, each with its own look; the pilot schemes belong to the Evangelion theme only.<br><b>2.</b> End of Evangelion as a fourth "pilot" colour scheme inside the Evangelion theme (colours only, no sky / sea / crosses).</td></tr>
+<tr><td><b>J. Subtle details</b></td><td><b>1. On in both Eva themes, one "Details" switch to turn them off</b><span class="rec">RECOMMENDED</span><br><b>2.</b> Always on.</td></tr>
+<tr><td><b>K. End of Evangelion motion</b></td><td><b>1. Very slight star twinkle + fade-in finish card</b><span class="rec">RECOMMENDED</span><br><b>2.</b> Completely still.</td></tr>
+</table>
+<div class="btnrow">
+  <button class="primary" data-hermes-send="I approve the Evangelion UI brief v3 as proposed: three themes (I1), subtle details with an off switch (J1), slight twinkle + fade for End of Evangelion (K1). Go ahead with the build.">Approve v3 as proposed</button>
+  <button data-hermes-send="I want changes to the Evangelion UI brief v3 before approving. Here is what to change:">Request changes…</button>
+</div>
+</div></details>
+
+<details><summary>6. Delivery<span class="tag">after approval</span></summary><div class="body">
+<ol>
+  <li><b>Theme layer:</b> colours, fonts, shapes and button styles become a theme object, so Graphite and Evangelion share one codebase. The free Shippori Mincho font is bundled in the app folder.</li>
+  <li><b>New pieces:</b> 7-segment digits, segmented progress, the chamfered panels and the hazard-stripe warning, the finish title card, and the pre-render check.</li>
+  <li><b>QA by ui-qa:</b> screenshots of every state in both themes, contrast measured, full functional regression (render, cancel, preview, lens, outputs), and a check that Graphite didn't change.</li>
+  <li>The desktop shortcut and your settings stay as they are. The theme, colour scheme and details switch are saved as new settings.</li>
+</ol>
+<p class="muted">Not changing: the render engine, outputs and file naming, the info txt, the never-overwrite rule, the layout and all behaviour from the approved Graphite brief.</p>
+</div></details>
+</div></body></html>

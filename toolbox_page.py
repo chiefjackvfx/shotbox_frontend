@@ -279,7 +279,12 @@ class ToolboxPage(QWidget):
             try:
                 window = tool.open(self.window())
             except Exception as exc:
-                QMessageBox.warning(self, tool.title, f"Could not open {tool.title}: {exc}\nCheck Settings → Plugins.")
+                message = f"Could not open {tool.title}: {exc}"
+                if tool.id == "shotbox_matte":
+                    message += "\nCheck Settings → Plugins."
+                QMessageBox.warning(self, tool.title, message)
+                return
+            if window is None:  # Detached tools manage their own windows.
                 return
             self._tool_windows[tool.id] = window
             window.destroyed.connect(lambda _object=None, key=tool.id: self._tool_windows.pop(key, None))

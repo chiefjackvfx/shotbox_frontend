@@ -23,6 +23,20 @@ class ToolboxPageTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
+    def test_depth_pro_button_launches_detached_tool(self):
+        page = toolbox_page.ToolboxPage()
+        try:
+            button = page.findChild(QPushButton, "open_depth_pro_2")
+            with mock.patch("toolbox.depth_pro_launcher.open_tool", return_value=None) as launch:
+                button.click()
+            launch.assert_called_once_with(page)
+            self.assertNotIn("depth_pro_2", page._tool_windows)
+            self.assertFalse(page.has_busy_tools())
+        finally:
+            page.close()
+            page.deleteLater()
+            self.app.processEvents()
+
     def test_planner_button_opens_owned_window_and_reuses_session(self):
         page = toolbox_page.ToolboxPage()
         try:

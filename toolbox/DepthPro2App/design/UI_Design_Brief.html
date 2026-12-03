@@ -1,0 +1,276 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Depth Pro 2 - UI design brief</title>
+<style>
+  :root{
+    --app-bg:#111114; --app-panel:#18181c; --app-raised:#202026; --app-hover:#26262e;
+    --app-line:#2a2a32; --app-text:#e9e9ef; --app-muted:#8d8d9a; --app-faint:#5c5c68;
+    --dp-red:#ff2e55; --dp-purple:#7a22d6; --dp-grad:linear-gradient(90deg,#ff2e55,#b0238f 55%,#7a22d6);
+    --ok:#3ecf8e; --warn:#f5a524; --err:#ff7a45;
+  }
+  .brief{color:var(--foreground);line-height:1.5;font-size:14px;max-width:960px}
+  .brief h1{font-size:20px;margin:0 0 2px}
+  .brief .sub{color:var(--muted-foreground);margin:0 0 14px}
+  details{border:1px solid var(--border);border-radius:8px;margin:0 0 10px;background:var(--card)}
+  summary{cursor:pointer;padding:10px 14px;font-weight:600;list-style:none;display:flex;gap:8px;align-items:center}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"\25B8";color:var(--muted-foreground);transition:transform .15s}
+  details[open]>summary::before{transform:rotate(90deg)}
+  summary .tag{margin-left:auto;font-weight:500;font-size:12px;color:var(--muted-foreground)}
+  .body{padding:0 16px 14px}
+  .body ul{margin:6px 0;padding-left:18px} .body li{margin:3px 0}
+  .muted{color:var(--muted-foreground)}
+  table.t{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0}
+  table.t th,table.t td{border-bottom:1px solid var(--border);padding:6px 8px;text-align:left;vertical-align:top}
+  table.t th{color:var(--muted-foreground);font-weight:600}
+  .rec{font-size:11px;font-weight:700;letter-spacing:.04em;color:#fff;background:#ff2e55;border-radius:4px;padding:1px 6px;margin-left:6px}
+  .btnrow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px}
+  .btnrow button{font:inherit;font-size:13px;padding:7px 12px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--foreground);cursor:pointer}
+  .btnrow button.primary{background:#ff2e55;border-color:#ff2e55;color:#fff;font-weight:600}
+  .btnrow button:hover{border-color:var(--accent)}
+
+  /* ---------- the mockup (a picture of the app, so it uses the app's own dark palette) ------- */
+  .mock{background:var(--app-bg);color:var(--app-text);border-radius:10px;overflow:hidden;
+        font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;font-size:12px;border:1px solid #000;
+        box-shadow:0 8px 30px rgba(0,0,0,.35);margin:8px 0 6px}
+  .mono{font-family:"Cascadia Mono","Consolas",monospace;font-variant-numeric:tabular-nums}
+  .m-head{display:flex;align-items:center;gap:14px;height:40px;padding:0 12px;background:var(--app-panel);border-bottom:1px solid var(--app-line)}
+  .m-head img{height:28px}
+  .m-tabs{display:flex;gap:2px}
+  .m-tab{padding:6px 12px;border-radius:6px;color:var(--app-muted)}
+  .m-tab.on{color:var(--app-text);background:var(--app-raised)}
+  .m-gpu{margin-left:auto;color:var(--app-muted);display:flex;gap:8px;align-items:center}
+  .m-gpu .bar{width:70px;height:4px;background:var(--app-raised);border-radius:2px;overflow:hidden}
+  .m-gpu .bar i{display:block;height:100%;width:8%;background:var(--ok)}
+  .m-main{display:grid;grid-template-columns:minmax(150px,210px) 1fr minmax(170px,230px);min-height:430px}
+  .m-col{background:var(--app-panel);display:flex;flex-direction:column;min-width:0}
+  .m-col.left{border-right:1px solid var(--app-line)} .m-col.right{border-left:1px solid var(--app-line)}
+  .m-h{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 6px;color:var(--app-muted);
+       font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+  .m-add{color:var(--app-text);border-radius:7px;padding:2px 9px;text-transform:none;letter-spacing:0;font-weight:500}
+  /* Glass buttons (iOS-style): translucent, blurs what's behind, bright top edge */
+  .glass{background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.05));-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 0 rgba(0,0,0,.25),0 4px 14px rgba(0,0,0,.28);transition:background .15s,transform .1s;cursor:default}
+  .glass:hover{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.09))}
+  .glass:active{transform:scale(.97)}
+  .glass.tint{background:linear-gradient(180deg,rgba(255,46,85,.70),rgba(122,34,214,.60));border-color:rgba(255,160,190,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.25),0 6px 18px rgba(255,46,85,.25)}
+  .glass.tint:hover{background:linear-gradient(180deg,rgba(255,46,85,.80),rgba(122,34,214,.70))}
+  .glass.light{background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(255,255,255,.68));color:#111;border-color:rgba(255,255,255,.6)}
+  .job{display:flex;gap:8px;padding:7px 10px;margin:2px 6px;border-radius:7px;align-items:center}
+  .job.sel{background:var(--app-raised);box-shadow:inset 0 0 0 1px #3a3a46}
+  .thumb{width:44px;height:30px;border-radius:4px;flex:none;background:#2b2f36;position:relative;overflow:hidden}
+  .thumb.d::after{content:"";position:absolute;inset:0 0 0 50%;background:linear-gradient(180deg,#2c0b4f,#a3216a 50%,#f6c34a)}
+  .jinfo{min-width:0;flex:1} .jname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .jmeta{color:var(--app-muted);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill{font-size:10px;padding:1px 7px;border-radius:9px;flex:none}
+  .p-q{background:#2a2a33;color:var(--app-muted)} .p-r{background:rgba(255,46,85,.16);color:#ff6d88}
+  .p-d{background:rgba(62,207,142,.14);color:var(--ok)}
+  .drop{margin:auto 8px 8px;border:1px dashed #3a3a46;border-radius:8px;padding:12px;color:var(--app-faint);text-align:center;font-size:11px}
+  .m-center{display:flex;flex-direction:column;background:var(--app-bg);min-width:0}
+  .m-vbar{display:flex;align-items:center;gap:8px;padding:7px 10px;color:var(--app-muted)}
+  .seg{display:inline-flex;border-radius:9px;padding:2px}
+  .seg span{padding:2px 9px;border-radius:7px;color:var(--app-muted)} .seg span.on{color:var(--app-text);background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.10));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 1px 4px rgba(0,0,0,.3)}
+  .m-views{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 10px}
+  .view{border-radius:6px;position:relative;min-height:170px;overflow:hidden}
+  .view.src{background:linear-gradient(180deg,transparent 58%,rgba(0,0,0,.35) 58%),repeating-linear-gradient(90deg,#3d4650 0 14px,#2a3037 14px 22px,#55606b 22px 30px,#232830 30px 44px) 0 58%/100% 42% no-repeat,linear-gradient(170deg,#8a9aac,#4b5866 55%,#1b1f24)}
+  .vtools{position:absolute;left:8px;bottom:8px;display:flex;gap:4px;padding:3px;border-radius:10px}
+  .vtools span{padding:2px 8px;border-radius:7px;color:#fff;font-size:10.5px}
+  .view.dep{background:linear-gradient(180deg,#120724 0%,#3b0f6e 30%,#a3216a 58%,#f0603a 80%,#f6d25a 100%)}
+  .vlab{position:absolute;left:8px;top:6px;font-size:10.5px;color:rgba(255,255,255,.85);background:rgba(0,0,0,.35);padding:1px 6px;border-radius:4px}
+  .readout{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.55);padding:3px 7px;border-radius:5px;font-size:11px}
+  .scale{position:absolute;right:8px;top:8px;width:6px;height:60%;border-radius:3px;background:linear-gradient(180deg,#f6d25a,#f0603a,#a3216a,#3b0f6e,#120724)}
+  .scale-l{position:absolute;right:18px;font-size:9.5px;color:rgba(255,255,255,.8)}
+  .m-tl{padding:8px 10px 4px}
+  .track{height:26px;background:var(--app-panel);border:1px solid var(--app-line);border-radius:6px;position:relative;overflow:hidden}
+  .cached{position:absolute;top:0;bottom:0;background:rgba(122,34,214,.35)}
+  .cached.d{background:rgba(255,46,85,.45);top:auto;height:4px}
+  .ph{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+  .ticks{position:absolute;inset:auto 0 0 0;height:8px;background:repeating-linear-gradient(90deg,transparent 0 23px,#3a3a46 23px 24px)}
+  .transport{display:flex;align-items:center;gap:6px;padding:6px 10px 10px;color:var(--app-muted)}
+  .tb{border-radius:8px;padding:2px 8px;color:var(--app-text)}
+  .tb.play{font-weight:700;padding:2px 11px}
+  .frame{color:var(--app-text);margin-left:6px}
+  .chk{display:inline-flex;align-items:center;gap:5px;margin-left:auto}
+  .box{width:12px;height:12px;border-radius:3px;background:var(--dp-red);display:inline-block}
+  .sec{border-top:1px solid var(--app-line);padding:8px 12px 10px}
+  .sec:first-of-type{border-top:0}
+  .st{font-size:11px;font-weight:600;color:var(--app-text);margin-bottom:6px;display:flex;justify-content:space-between}
+  .st em{font-style:normal;color:var(--app-faint);font-weight:400}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0;color:var(--app-muted)}
+  .fld{background:var(--app-bg);border:1px solid var(--app-line);border-radius:5px;padding:2px 7px;color:var(--app-text);min-width:58px;text-align:right}
+  .fld.wide{min-width:110px;text-align:left}
+  .hint{font-size:10.5px;color:var(--ok)}
+  .tog{width:24px;height:13px;border-radius:7px;background:var(--dp-red);position:relative;display:inline-block}
+  .tog::after{content:"";position:absolute;right:2px;top:2px;width:9px;height:9px;border-radius:50%;background:#fff}
+  .tog.off{background:#3a3a46}.tog.off::after{right:auto;left:2px}
+  .m-foot{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:9px 12px;background:var(--app-panel);border-top:1px solid var(--app-line)}
+  .go{color:#fff;font-weight:600;border-radius:10px;padding:7px 16px}
+  .cancel{color:var(--app-text);border-radius:10px;padding:6px 12px}
+  .prog{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .pbar{height:6px;background:var(--app-raised);border-radius:3px;overflow:hidden}
+  .pbar i{display:block;height:100%;background:var(--dp-grad)}
+  .ptxt{display:flex;justify-content:space-between;color:var(--app-muted);font-size:11px;gap:10px;white-space:nowrap;overflow:hidden}
+  .callout{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 0}
+  .callout span{font-size:12px;border:1px solid var(--border);border-radius:12px;padding:1px 9px;color:var(--muted-foreground)}
+  .callout b{color:var(--foreground);font-weight:600;margin-right:4px}
+
+  .sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:8px 0}
+  .chip{border:1px solid var(--border);border-radius:8px;overflow:hidden;font-size:12px}
+  .chip i{display:block;height:34px}
+  .chip div{padding:5px 8px} .chip small{color:var(--muted-foreground);display:block}
+  .now{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:640px){.now{grid-template-columns:1fr}.m-main{grid-template-columns:1fr}.m-col.left,.m-col.right{display:none}}
+</style></head>
+<body><div class="brief">
+<h1>Depth Pro 2: UI design brief</h1>
+<p class="sub">For review. Nothing changes in the app until you approve. The rendering engine, outputs and every current feature stay as they are; this is the look, layout and controls only.</p>
+
+<details open><summary>1. Proposed layout<span class="tag">mockup, not a screenshot</span></summary><div class="body">
+<div class="mock">
+  <div class="m-head">
+    <img src="data:image/png;base64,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" alt="DP2">
+    <div class="m-tabs"><span class="m-tab on">Render</span><span class="m-tab">Render guide</span></div>
+    <div class="m-gpu mono">RTX 5090 <span class="bar"><i></i></span> 2.6 / 32 GB</div>
+  </div>
+  <div class="m-main">
+    <div class="m-col left">
+      <div class="m-h">Queue <span class="m-add glass">+ Add</span></div>
+      <div class="job sel"><div class="thumb d"></div><div class="jinfo"><div class="jname">shot010_plate.####.exr</div><div class="jmeta mono">EXR · 3840×2160 · 25 · 96 fr</div></div><span class="pill p-r">42%</span></div>
+      <div class="job"><div class="thumb d"></div><div class="jinfo"><div class="jname">A003C012_drone.mov</div><div class="jmeta mono">Video · 1920×1080 · 23.976</div></div><span class="pill p-q">Queued</span></div>
+      <div class="job"><div class="thumb"></div><div class="jinfo"><div class="jname">set_ref_wide.jpg</div><div class="jmeta mono">Image · 4032×3024</div></div><span class="pill p-q">Queued</span></div>
+      <div class="job"><div class="thumb d"></div><div class="jinfo"><div class="jname">shot005_bg.mov</div><div class="jmeta mono">Video · 2048×1080 · 24</div></div><span class="pill p-d">Done</span></div>
+      <div class="drop">Drop videos, EXR sequences<br>or images anywhere</div>
+    </div>
+    <div class="m-center">
+      <div class="m-vbar">
+        <span class="seg glass"><span class="on">Side by side</span><span>Wipe</span><span>Depth</span></span>
+        <span style="margin-left:auto" class="mono">focal 1558 px · 5.8 – 62 m · sky 31%</span>
+      </div>
+      <div class="m-views">
+        <div class="view src"><span class="vlab">Source · ACEScg</span><span class="vtools glass"><span>Fit</span><span>1:1</span><span>⤢</span></span></div>
+        <div class="view dep"><span class="vlab">Depth preview · S model, 720p</span><span class="scale"></span>
+          <span class="scale-l mono" style="top:6px">5.8 m</span><span class="scale-l mono" style="top:56%">62 m</span>
+          <span class="readout mono">x 1840 y 610 · 14.2 m</span></div>
+      </div>
+      <div class="m-tl">
+        <div class="track"><span class="cached" style="left:22%;width:9%"></span><span class="cached d" style="left:0;width:31%"></span><span class="ph" style="left:27%"></span><span class="ticks"></span></div>
+      </div>
+      <div class="transport">
+        <span class="tb glass">|◀</span><span class="tb glass">◀</span><span class="tb play glass light">▶</span><span class="tb glass">▶</span><span class="tb glass">▶|</span>
+        <span class="frame mono">1027</span><span class="mono">/ 1001–1096</span>
+        <span class="chk"><span class="box"></span> Auto depth ± <span class="fld mono" style="min-width:22px">5</span></span>
+      </div>
+    </div>
+    <div class="m-col right">
+      <div class="sec"><div class="st">Shot <em>this job</em></div>
+        <div class="row">Focal length <span class="fld mono">35 mm</span></div>
+        <div class="row">Filmback <span class="fld wide">Alexa 35 OG · 27.99</span></div>
+        <div class="hint">Model uses 4802 px · 43.6° H</div>
+        <div class="row">Colourspace <span class="fld wide">ACEScg</span></div>
+        <div class="row">Frame rate <span class="mono" style="color:var(--app-text)">25 · from header</span></div>
+      </div>
+      <div class="sec"><div class="st">Render <em>all jobs</em></div>
+        <div class="row">Model <span class="seg glass"><span>S</span><span>B</span><span>L</span><span class="on">H+</span></span></div>
+        <div class="row">Chunks <span class="seg glass"><span class="on">4</span><span>8</span><span>16</span></span></div>
+        <div class="row" style="color:var(--warn);font-size:10.5px">4K: 4-frame chunks recommended</div>
+      </div>
+      <div class="sec"><div class="st">Output</div>
+        <div class="row">EXR depth (Z, metres) <span class="tog"></span></div>
+        <div class="row">16-bit PNG <span class="tog"></span></div>
+        <div class="row">Colour MP4 <span class="tog off"></span></div>
+        <div class="row">Save to <span class="fld wide">Next to source</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="m-foot">
+    <div style="display:flex;gap:8px"><span class="go glass tint">Render queue</span><span class="cancel glass">Cancel</span></div>
+    <div class="prog">
+      <div class="ptxt mono"><span>shot010_plate · 40 / 96 fr · 0.19 fps</span><span>4:55 left</span></div>
+      <div class="pbar"><i style="width:42%"></i></div>
+      <div class="pbar" style="height:3px"><i style="width:18%;opacity:.6"></i></div>
+    </div>
+    <div class="mono" style="color:var(--app-muted)">Job 1 / 3 · queue 6:40 left</div>
+  </div>
+</div>
+<div class="callout">
+  <span><b>Left</b>queue as a media bin, with thumbnails, shot info and a status pill</span>
+  <span><b>Centre</b>viewer + timeline, the biggest area</span>
+  <span><b>Right</b>inspector: settings for the selected shot, then render and output</span>
+  <span><b>Bottom</b>one render bar with progress always visible</span>
+</div>
+</div></details>
+
+<details><summary>2. What's wrong with the current UI<span class="tag">why change</span></summary><div class="body">
+<div class="now">
+<ul>
+  <li><b>Settings are stacked in 5 rows across the top</b> (output, model, lens, write, EXR). They push the preview down and mix per-shot settings with global ones.</li>
+  <li><b>The Windows "vista" grey theme</b> looks like a 2008 utility next to Nuke and Resolve, and a bright UI distracts when judging depth and image contrast.</li>
+  <li><b>The queue is a plain table</b> with no thumbnails. It's hard to see which shot is which at a glance.</li>
+</ul>
+<ul>
+  <li><b>Lens settings say "selected jobs"</b> while sitting far from the queue, so the connection is easy to miss.</li>
+  <li><b>Raw Window / Overlap numbers</b> need the Render guide to make sense.</li>
+  <li><b>No visual hierarchy:</b> Start, Cancel and progress get the same weight as Browse and Clear.</li>
+</ul>
+</div></div></details>
+
+<details><summary>3. Visual system<span class="tag">colour · type · components</span></summary><div class="body">
+<p><b>Dark graphite UI</b>, like Nuke and Resolve, so images and depth read correctly. The chrome stays neutral and colour is used only where it means something. The <b>DP² red-to-purple</b> from your logo is the single brand accent, used for the primary action, progress and selection.</p>
+<div class="sw">
+  <div class="chip"><i style="background:#111114"></i><div>Background<small class="mono">#111114</small></div></div>
+  <div class="chip"><i style="background:#18181c"></i><div>Panel<small class="mono">#18181C</small></div></div>
+  <div class="chip"><i style="background:#202026"></i><div>Raised / selected<small class="mono">#202026</small></div></div>
+  <div class="chip"><i style="background:#e9e9ef"></i><div>Text<small class="mono">#E9E9EF · #8D8D9A muted</small></div></div>
+  <div class="chip"><i style="background:linear-gradient(90deg,#ff2e55,#b0238f 55%,#7a22d6)"></i><div>DP² accent<small class="mono">#FF2E55 → #7A22D6</small></div></div>
+  <div class="chip"><i style="background:#3ecf8e"></i><div>Done / OK<small class="mono">#3ECF8E</small></div></div>
+  <div class="chip"><i style="background:#f5a524"></i><div>Warning<small class="mono">#F5A524</small></div></div>
+  <div class="chip"><i style="background:#ff7a45"></i><div>Error<small class="mono">#FF7A45 + icon</small></div></div>
+</div>
+<ul>
+  <li><b>Errors use orange plus an icon and text</b>, not red, so they can't be confused with the red brand accent.</li>
+  <li><b>Type:</b> Segoe UI Variable, the native Windows 11 font, which stays crisp at your 200% scaling. <span class="mono">Cascadia Mono</span> for frame numbers, fps, mm and metres, so the digits stay aligned while values change.</li>
+  <li><b>Sizes:</b> 12 px body, 11 px labels and section headers (uppercase, spaced), 15 px panel titles. Two weights only.</li>
+  <li><b>Components:</b> segmented controls instead of dropdowns where there are 2–4 options (model, chunks, viewer mode), toggles for outputs, and status pills in the queue (Queued, % while rendering, Done, Failed). Inspector sections can be collapsed.</li>
+  <li><b>Depth viewer:</b> a metre scale bar on the depth image, plus a hover readout in the corner (pixel position and distance) instead of a text label in the control row.</li>
+  <li><b>Glass buttons</b> (iOS-style, as you asked): everything you can press — Render, Cancel, Add, transport, viewer tools and the segmented controls — is translucent glass. It blurs and slightly saturates what's behind it, with a bright top edge and a soft shadow. Render queue is glass tinted with the DP² red-to-purple, and Play is a light, frosted glass. Panels, text fields and the viewer image stay solid, so glass means "you can press this" and never sits over text you need to read. Glass shows most over images: the viewer's Fit / 1:1 / full-screen buttons float on the picture. Text on glass keeps at least 4.5:1 contrast, and a <b>Reduce transparency</b> setting (like iOS) switches to solid buttons.</li>
+  <li><b>Motion:</b> almost none. Glass brightens on hover and presses in slightly (97%) on click, and progress bars animate. Nothing animates in the viewer.</li>
+  <li><b>Spacing:</b> 4 px grid, 6–8 px corner radius, 1 px borders, no shadows except menus. No gradients except the accent and the glass sheen. Glass is used on buttons only, never on panels.</li>
+</ul></div></details>
+
+<details><summary>4. Behaviour changes that come with the layout<span class="tag">small, all optional</span></summary><div class="body">
+<table class="t">
+<tr><th>Change</th><th>Why</th></tr>
+<tr><td><b>Inspector follows the selected shot</b>: lens, colourspace and fps sit in a "Shot" section</td><td>Makes per-shot settings obvious. Selecting several shots edits them together and shows "mixed" where they differ.</td></tr>
+<tr><td><b>Chunk size as 4 / 8 / 16</b> with overlap set automatically (1 / 2 / 4). Exact numbers move to an "Advanced" fold-out.</td><td>Matches the Render guide. Shows an inline warning when a setting is slow for the shot's resolution, e.g. 8-frame at 4K.</td></tr>
+<tr><td><b>Viewer modes:</b> side by side, wipe (drag a divider), depth only</td><td>Wipe is the quickest way to check depth edges against the plate.</td></tr>
+<tr><td><b>Thumbnails in the queue</b> (source, plus depth once previewed)</td><td>Recognise shots at a glance.</td></tr>
+<tr><td><b>GPU memory meter in the header</b></td><td>Shows when CorridorKey or Resolve is holding VRAM before you start a 4K render.</td></tr>
+<tr><td><b>Render guide tab</b> restyled to match, with the same calculator</td><td>Consistent look.</td></tr>
+</table></div></details>
+
+<details open><summary>5. Decisions for you<span class="tag">please approve or change</span></summary><div class="body">
+<table class="t">
+<tr><th style="width:24%">Decision</th><th>Options</th></tr>
+<tr><td><b>A. UI toolkit</b></td><td>
+  <b>1. Rebuild the interface in Qt (PySide6)</b><span class="rec">RECOMMENDED</span><br><span class="muted">The toolkit Nuke, Resolve and most VFX tools use. Gives real dark styling, smooth image viewing (zoom and wipe), proper drag and drop, and crisp scaling. It can also draw the translucent glass buttons, including real blur over the viewer image. A bigger job, roughly a full UI rewrite. The render engine, outputs, lens and fps logic are reused unchanged, and the current app stays as a backup until the new one passes the same tests.</span><br><br>
+  <b>2. Keep Tkinter and apply a modern dark theme</b><br><span class="muted">Faster and lower risk, and the layout in the mockup is still possible. But it will look about 70% of the way there: some controls (dropdowns, scrollbars, menus) stay Windows-native, and the viewer stays a simple canvas. <b>Tkinter can't make buttons translucent</b>, so the glass look would have to be faked with flat images and would break over the moving viewer.</span></td></tr>
+<tr><td><b>B. Layout</b></td><td>Three panels (queue | viewer | inspector) plus the render bar, as in the mockup. <span class="muted">Alternative: queue under the viewer, which gives a wider viewer but a smaller queue.</span></td></tr>
+<tr><td><b>C. Accent</b></td><td>DP² red-to-purple from the logo. <span class="muted">Alternative: a single neutral accent such as electric blue, with the logo kept in the header only.</span></td></tr>
+<tr><td><b>D. Behaviour changes</b></td><td>All of section 4, or tell me which to leave out.</td></tr>
+<tr><td><b>E. Design team</b></td><td>Not needed for this brief. For the build I suggest a small team: <b>me as builder</b>, plus a separate <b>ui-qa</b> bot (pinned to Claude Opus). It reviews screenshots of each build stage against this brief, ranks problems, and re-runs the functional tests (render, cancel, preview, lens, outputs), so the design is checked by fresh eyes rather than by whoever built it. A separate designer bot isn't worth it, because this brief is the design.</td></tr>
+</table>
+<div class="btnrow">
+  <button class="primary" data-hermes-send="I approve the UI design brief as proposed: Qt (PySide6) rebuild, three-panel layout, DP2 red-to-purple accent, iOS-style glass buttons, all behaviour changes in section 4, and the builder + ui-qa team. Go ahead.">Approve all as proposed</button>
+  <button data-hermes-send="Approve the UI brief but use option A2: keep Tkinter with a modern dark theme instead of the Qt rebuild. Everything else as proposed.">Approve, but keep Tkinter (A2)</button>
+  <button data-hermes-send="I want changes to the UI design brief before approving. Here is what to change:">Request changes…</button>
+</div>
+</div></details>
+
+<details><summary>6. How it would be delivered<span class="tag">after approval</span></summary><div class="body">
+<ol>
+  <li><b>Click-through prototype</b> (HTML, shown here in chat) of the main screen and the guide tab, for a final look check. About 1 round.</li>
+  <li><b>Build</b> in a new file next to the current app. The current app and desktop shortcut stay untouched, so you can switch back at any time.</li>
+  <li><b>QA</b> by the ui-qa bot: screenshots at your 200% scaling, compared against the brief, plus the existing functional tests (render, cancel within ~1 s, preview, lens, fps, output locations, no overwrites).</li>
+  <li><b>Switch-over:</b> the desktop shortcut points at the new UI only when you say so. The old version stays as a backup.</li>
+</ol>
+<p class="muted">Not changing: the model, render speed, output files and naming, the info txt, the never-overwrite rule, or your settings.json (the new UI reads it).</p>
+</div></details>
+</div></body></html>

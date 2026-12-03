@@ -1,0 +1,4 @@
+./ml-depth-pro-2
+OpenEXR
+opencolorio>=2.5,<3
+PySide6
