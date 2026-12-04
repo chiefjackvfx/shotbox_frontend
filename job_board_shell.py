@@ -14,7 +14,7 @@ from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QApplication
 from job_board_shell_assets.input_shape import open_shape, set_header
 
-MENU = (Path(__file__).parent / 'job_board_shell_assets/window-menu.js').read_text()
+MENU = (Path(__file__).parent / 'job_board_shell_assets/window-menu.js').read_text(encoding='utf-8')
 E = Qt.Edge
 EDGES = {'n': E.TopEdge, 's': E.BottomEdge, 'w': E.LeftEdge, 'e': E.RightEdge,
          'nw': E.TopEdge | E.LeftEdge, 'ne': E.TopEdge | E.RightEdge,
