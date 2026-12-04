@@ -81,7 +81,7 @@ def test_qualification_rejects_redirected_directory(frontend, tmp_path, part):
 
 
 def test_boards_qualification_records_extra_without_claiming_startup(frontend, monkeypatch):
-    extra = frontend / 'requirements-boards-linux-x86_64.txt'
+    extra = frontend / 'requirements-boards-x86_64.txt'
     extra.write_text('PyQt6-WebEngine==6.11.0\nPyQt6-WebEngine-Qt6==6.11.2\n')
     monkeypatch.setattr(setup, 'boards_requirements', lambda root: extra)
     captured = []

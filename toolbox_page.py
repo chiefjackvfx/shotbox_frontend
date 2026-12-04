@@ -44,7 +44,7 @@ class BoardsTab(QWidget):
         super().__init__(tabs)
         self.tabs, self.toolbox = tabs, toolbox
         self.editor = None
-        if board_view_class() is not None:
+        if QApplication.platformName() == 'xcb' and board_view_class() is not None:
             # Select a composited surface before the main window is shown.
             # Adding WebEngine to a visible raster window recreates its X11 window.
             from PyQt6.QtOpenGLWidgets import QOpenGLWidget

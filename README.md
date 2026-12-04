@@ -34,7 +34,8 @@ existing embedded session, the first embedded sign-in is required.
 If the route is disabled or unreachable, fix the server and choose **Retry**.
 
 Embedded mode needs compatible PyQt6-WebEngine bindings, Qt WebEngine libraries,
-helper executable and resources. These are not required by the base installer.
+helper executable and resources. On Windows x64, the installer and updater
+include them. Run `windows_update_shotbox.bat` to update an existing installation.
 On supported Linux x86_64 use `sh setup_runtime.sh --with-boards`; see
 `LINUX_BOARDS_PACKAGING.md` for private qualification and promotion steps.
 Set `SHOTBOX_BOARD_PROJECT_ROOT` to the workstation's trusted local mapping of

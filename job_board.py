@@ -67,11 +67,18 @@ def boards_enabled():
 
 
 def board_view_class():
-    if (platform.system() != 'Linux' or platform.machine() != 'x86_64'
-            or QApplication.platformName() != 'xcb'):
+    system = platform.system()
+    qt_platform = QApplication.platformName()
+    if platform.machine().lower() not in ('amd64', 'x86_64'):
+        return None
+    if (system, qt_platform) == ('Windows', 'windows'):
+        executable = 'QtWebEngineProcess.exe'
+    elif (system, qt_platform) == ('Linux', 'xcb'):
+        executable = 'QtWebEngineProcess'
+    else:
         return None
     helper = os.environ.get('QTWEBENGINEPROCESS_PATH') or str(Path(
-        QLibraryInfo.path(QLibraryInfo.LibraryPath.LibraryExecutablesPath)) / 'QtWebEngineProcess')
+        QLibraryInfo.path(QLibraryInfo.LibraryPath.LibraryExecutablesPath)) / executable)
     if not os.path.isfile(helper) or not os.access(helper, os.X_OK):
         return None
     try:
@@ -564,6 +571,11 @@ class BoardWindow(QWidget):
             reason = 'No readable local file was offered. Drag a file from Files or use Import media.'
         elif not event.possibleActions() & Qt.DropAction.CopyAction:
             reason = 'This board requires a copy. Hold Ctrl while dragging from Files.'
+        elif (not mime.hasHtml() and all(p.suffix.lower() in {'.mp4', '.webm', '.mov'}
+                and Path(u.toLocalFile()).is_file() for p, u in zip(paths, mime.urls()))):
+            # Chromium supplies the selected bytes. The editor links job matches
+            # and offers an upload for references from anywhere else.
+            return False
         elif all(p.suffix.lower() in {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.mp4', '.webm', '.mov'}
                  and not p.is_relative_to(self._projects.resolve())
                  and not Path(convert_path(u.toLocalFile())).is_relative_to(self._projects)

@@ -6,6 +6,8 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
+- [2026-12-04 12:11:01 PM +00:00] Import reference videos from outside the active job.
+
 - [2026-12-04 12:01:23 PM +00:00] Select common or personal boards and pop out either canvas.
 
 - [2026-12-04 11:30:11 AM +00:00] Open shot scripts, projects, and folders from preview links.
@@ -25,6 +27,8 @@ All notable frontend publish changes should be documented in this file.
 - [2026-12-04 11:06:05 AM +00:00] Remove Hide UI from board pop-outs and dock shortcuts.
 
 ### Fixed
+
+- [2026-12-04 12:11:32 PM +00:00] Install and enable embedded Boards on Windows x64.
 
 ## 6.3.2 - 2026-12-04
 

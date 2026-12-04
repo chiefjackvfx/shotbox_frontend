@@ -1,7 +1,7 @@
 # Optional Linux embedded Boards runtime
 
 On Linux x86_64, `sh setup_runtime.sh --with-boards` installs the ordinary
-frontend/Matte requirements and `requirements-boards-linux-x86_64.txt` together.
+frontend/Matte requirements and `requirements-boards-x86_64.txt` together.
 The optional file adds PyQt6-WebEngine 6.11.0 and WebEngine-Qt6 6.11.2, matching
 the existing PyQt6 6.11.0, Qt6 6.11.2 and sip 13.13.0 pins. The installer checks
 all five versions and imports both WebEngine modules in addition to the normal

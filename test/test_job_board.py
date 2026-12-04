@@ -1,5 +1,8 @@
 from contextlib import suppress
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import threading
 import time
 import unittest
@@ -13,6 +16,29 @@ try:
     from PyQt6.QtWebEngineWidgets import QWebEngineView
 except ImportError:
     QWebEngineView = None
+
+
+class WindowsBoardRuntime(unittest.TestCase):
+    def test_native_windows_view_requires_exe_helper(self):
+        from job_board import board_view_class
+
+        view = object()
+        modules = {
+            'PyQt6.QtWebChannel': SimpleNamespace(QWebChannel=object()),
+            'PyQt6.QtWebEngineWidgets': SimpleNamespace(QWebEngineView=view),
+        }
+        with (TemporaryDirectory() as directory,
+              patch('job_board.platform.system', return_value='Windows'),
+              patch('job_board.platform.machine', return_value='AMD64'),
+              patch('job_board.QApplication.platformName', return_value='windows'),
+              patch('job_board.QLibraryInfo.path', return_value=directory),
+              patch.dict(os.environ, QTWEBENGINEPROCESS_PATH=''),
+              patch.dict('sys.modules', modules)):
+            self.assertIsNone(board_view_class())
+            helper = Path(directory) / 'QtWebEngineProcess.exe'
+            helper.touch()
+            helper.chmod(0o700)
+            self.assertIs(board_view_class(), view)
 
 
 class Fixture(BaseHTTPRequestHandler):

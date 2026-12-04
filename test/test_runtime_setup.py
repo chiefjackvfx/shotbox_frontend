@@ -445,10 +445,11 @@ def test_shared_manifest_can_restore_312_for_rollback(root):
     assert setup.default_python(root) == (3, 12)
 
 
-def test_boards_option_installs_matching_extra_with_base_requirements(root, commands, monkeypatch):
-    monkeypatch.setattr(setup.sys, 'platform', 'linux')
-    monkeypatch.setattr(setup.platform, 'machine', lambda: 'x86_64')
-    extra = root / 'requirements-boards-linux-x86_64.txt'
+@pytest.mark.parametrize('system,machine', [('win32', 'AMD64'), ('linux', 'x86_64')])
+def test_boards_option_installs_matching_extra_with_base_requirements(root, commands, monkeypatch, system, machine):
+    monkeypatch.setattr(setup.sys, 'platform', system)
+    monkeypatch.setattr(setup.platform, 'machine', lambda: machine)
+    extra = root / 'requirements-boards-x86_64.txt'
     extra.write_text('PyQt6-WebEngine==6.11.0\nPyQt6-WebEngine-Qt6==6.11.2\n')
     setup.prepare_runtime(root, uv='uv', inference=False, boards=True)
     command = commands[-1][0]
@@ -457,7 +458,7 @@ def test_boards_option_installs_matching_extra_with_base_requirements(root, comm
     assert str(extra) in command
 
 
-@pytest.mark.parametrize('system,machine', [('win32', 'AMD64'), ('darwin', 'arm64'), ('linux', 'aarch64')])
+@pytest.mark.parametrize('system,machine', [('win32', 'ARM64'), ('darwin', 'arm64'), ('linux', 'aarch64')])
 def test_boards_rejects_unqualified_platform_before_mutating(root, commands, monkeypatch, system, machine):
     monkeypatch.setattr(setup.sys, 'platform', system)
     monkeypatch.setattr(setup.platform, 'machine', lambda: machine)

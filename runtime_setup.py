@@ -58,10 +58,9 @@ BOARDS_VERSIONS = {
 
 
 def boards_requirements(root):
-    """Only offer the optional browser on the qualified native Linux platform."""
-    if sys.platform != "linux" or platform.machine().lower() != "x86_64":
-        raise RuntimeError("Embedded Boards packaging is qualified only on Linux x86_64.")
-    path = Path(root) / "requirements-boards-linux-x86_64.txt"
+    if sys.platform not in ("linux", "win32") or platform.machine().lower() not in ("amd64", "x86_64"):
+        raise RuntimeError("Embedded Boards requires Windows x64 or Linux x86_64.")
+    path = Path(root) / "requirements-boards-x86_64.txt"
     if not path.is_file():
         raise RuntimeError(f"Missing optional Boards requirements: {path}")
     return path
@@ -339,7 +338,7 @@ def verify_environment(python, root, environment, *, inference, required_python=
     modules = list(FRONTEND_MODULES) + (list(INFERENCE_MODULES) if inference else [])
     versions = dict(INFERENCE_VERSIONS) if inference else {}
     if boards:
-        modules.extend(["PyQt6.QtWebEngineCore", "PyQt6.QtWebEngineWidgets"])
+        modules.extend(["PyQt6.QtWebChannel", "PyQt6.QtWebEngineCore", "PyQt6.QtWebEngineWidgets"])
         versions.update(BOARDS_VERSIONS)
     try:
         result = subprocess.run(
@@ -424,7 +423,8 @@ def main(argv=None):
     parser.add_argument("--qualify-python313", action="store_true",
                         help="Prepare isolated .runtime/qualification/python313/venv; keep production unchanged.")
     parser.add_argument("--with-boards", action="store_true",
-                        help="Install optional matching WebEngine wheels (Linux x86_64 only).")
+                        default=sys.platform == "win32" and platform.machine().lower() in ("amd64", "x86_64"),
+                        help="Install matching WebEngine wheels (default on Windows x64, optional on Linux x86_64).")
     args = parser.parse_args(argv)
     required = QUALIFICATION_PYTHON if args.qualify_python313 else DEFAULT_PYTHON
     version = python_version_string(required)
