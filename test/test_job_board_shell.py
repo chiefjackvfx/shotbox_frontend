@@ -69,7 +69,7 @@ class WindowsClickThrough(unittest.TestCase):
 
 @unittest.skipUnless(QWebEngineView and os.getenv('QT_QPA_PLATFORM') == 'xcb', 'requires headed WebEngine')
 class JobShell(unittest.TestCase):
-    def test_popout_boards_menu_switches_between_common_and_personal(self):
+    def test_popout_top_bar_switches_between_common_and_personal(self):
         from toolbox_page import ToolboxPage
         app = type(self).app = QApplication.instance() or QApplication(['shell-test'])
         server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
@@ -104,8 +104,7 @@ class JobShell(unittest.TestCase):
                 wait(lambda: coords)
                 QTest.mouseClick(window.view.focusProxy(), Qt.MouseButton.LeftButton,
                                  pos=QPoint(*map(int, coords[0])))
-            click('.popout-board-picker summary')
-            click(f'#canvas-selector a[href="{QUrl(target).path()}"]')
+            click(f'header > #canvas-selector a[href="{QUrl(target).path()}"]')
             wait(lambda: list(box.board_windows) == [target] and box.board_windows[target].shell.active)
         box.close_boards()
         app.sendPostedEvents(None, QEvent.Type.DeferredDelete)

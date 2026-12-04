@@ -29,26 +29,15 @@ function installWindowMenu(url, token, supportsThrough) {
   document.head.append(style);
   const selector = document.getElementById('canvas-selector');
   if (selector) {
-    const picker = document.createElement('details');
-    picker.className = 'popout-board-picker';
-    const summary = document.createElement('summary');
-    summary.textContent = 'Boards';
-    picker.append(summary, selector);
-    header.insertBefore(picker, controls);
+    header.prepend(selector);
     style.textContent += `
-      .popout-board-picker {position:relative;flex:none}
-      .popout-board-picker summary {cursor:pointer;padding:4px 8px}
-      html.native-board body:has(#canvas-selector) .popout-board-picker[open] #canvas-selector {
-        display:flex;flex-direction:column;align-items:stretch;position:absolute;
-        inset:100% 0 auto auto;width:max-content;max-width:80vw;
-        height:auto;max-height:60vh;overflow:auto;padding:6px}
+      html.native-board body:has(#canvas-selector) header > #canvas-selector {
+        position:static;display:flex;flex:0 1 auto;min-width:0;height:100%;
+        align-items:center;gap:6px;padding:0;background:transparent;border:0;
+        overflow-x:auto;white-space:nowrap}
+      header > #canvas-selector :is(a,button) {
+        flex:none;padding:4px 10px;border-radius:5px;font-size:12px;font-weight:600}
     `;
-    document.addEventListener('pointerdown', event => {
-      if (!picker.contains(event.target)) picker.open = false;
-    });
-    picker.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { picker.open = false; summary.focus(); }
-    });
   }
   const send = (event,key) => {
     if (event.isTrusted && location.href === url) prompt(token,key);

@@ -10,8 +10,8 @@ for the next day.
 ## Job Boards
 
 Select a job and open the **Boards** tab or **Toolbox → Open Job Board**.
-In a pop-out, open **Boards** on the top bar to switch between the common board
-and the job’s user boards. The highlighted entry is the current board.
+In a pop-out, click **Common board** or a user’s name directly on the top bar.
+The current board is highlighted.
 Boards is available by default on desktops connected to a Boards-enabled server.
 Set `SHOTBOX_BOARDS_ENABLED=0` to disable it on a workstation.
 If you are already signed in to ShotBox in your default browser, choose **Open in browser**.
