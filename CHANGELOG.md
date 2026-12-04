@@ -8,7 +8,17 @@ All notable frontend publish changes should be documented in this file.
 
 ### Changed
 
+- [2026-12-04 10:32:16 AM +00:00] Enable Job Boards by default for all desktop users.
+
+- [2026-12-03 05:51:38 PM +00:00] Default depth renders to EXR only in a sibling folder.
+
+- [2026-12-03 05:50:36 PM +00:00] Use shot card camera and focal length for depth renders.
+
+- [2026-12-03 05:46:30 PM +00:00] Use Shotbox’s PyQt6 binding for both Depth Pro windows.
+
 ### Fixed
+
+- [2026-12-04 10:05:42 AM +00:00] Keep main window visible when first opening Boards.
 
 ## 6.3.1 - 2026-12-03
 

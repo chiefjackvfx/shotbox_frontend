@@ -1,4 +1,4 @@
-"""Depth Pro 2 - Qt (PySide6) interface, per the approved UI design brief
+"""Depth Pro 2 - Qt (PyQt6) interface, per the approved UI design brief
 (design/UI_Design_Brief.html): queue | viewer | inspector, render bar, render guide tab,
 dark graphite theme with the DP2 red-to-purple accent and iOS-style glass buttons.
 
@@ -22,11 +22,11 @@ APP_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(APP_DIR))
 
 import numpy as np  # noqa: E402
-from PySide6.QtCore import QEvent, QObject, QPointF, QRect, QRectF, QSize, Qt, QTimer, QUrl  # noqa: E402
-from PySide6.QtGui import (QAction, QActionGroup, QColor, QDesktopServices, QFontMetricsF, QIcon, QImage, QKeySequence,  # noqa: E402
+from PyQt6.QtCore import QEvent, QObject, QPointF, QRect, QRectF, QSize, Qt, QTimer, QUrl  # noqa: E402
+from PyQt6.QtGui import (QAction, QActionGroup, QColor, QDesktopServices, QFontMetricsF, QIcon, QImage, QKeySequence,  # noqa: E402
                            QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QStandardItem,
                            QStandardItemModel)
-from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication,  # noqa: E402
+from PyQt6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication,  # noqa: E402
                                QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView,
                                QLabel, QLineEdit, QListView, QMainWindow, QMenu, QMessageBox,
                                QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
@@ -198,7 +198,7 @@ def mono_edit(placeholder="", width=72):
     e.setProperty("mono", True)
     e.setPlaceholderText(placeholder)
     e.setFixedWidth(width)
-    e.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+    e.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
     return e
 
 
@@ -256,7 +256,7 @@ class PreviewController(QObject):
         self.plan_timer = QTimer(self, singleShot=True, interval=pv.PLAN_DELAY_MS)
         self.plan_timer.timeout.connect(self._plan)
         self.play_timer = QTimer(self)
-        self.play_timer.setTimerType(Qt.PreciseTimer)
+        self.play_timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.play_timer.timeout.connect(self._tick)
         self.poll_timer = QTimer(self, interval=30)
         self.poll_timer.timeout.connect(self._poll)
@@ -428,7 +428,7 @@ class PreviewController(QObject):
         if key in self.depth_cache:
             return
         if self.engine.model_state in ("none", "failed"):
-            if not ensure_models((pv.PREVIEW_MODEL, "depthpro2-fov"), self.win, qt="PySide6"):
+            if not ensure_models((pv.PREVIEW_MODEL, "depthpro2-fov"), self.win):
                 return
             if self.engine.model_state == "failed":
                 self.engine.model_state = "none"
@@ -550,13 +550,13 @@ class QueueDelegate(QStyledItemDelegate):
         return QSize(200, round(h))
 
     def paint(self, p: QPainter, option, index):
-        job = self.win.jobs[index.data(Qt.UserRole)]
+        job = self.win.jobs[index.data(Qt.ItemDataRole.UserRole)]
         p.save()
-        p.setRenderHint(QPainter.Antialiasing)
-        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         r = option.rect.adjusted(0, 2, 0, -2)
-        sel = bool(option.state & QStyle.State_Selected)
-        hov = bool(option.state & QStyle.State_MouseOver)
+        sel = bool(option.state & QStyle.StateFlag.State_Selected)
+        hov = bool(option.state & QStyle.StateFlag.State_MouseOver)
         flat = T.flat()
         if flat:  # Eva: every row is a bordered capsule; selection = accent border + tint
             rr = QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5)
@@ -579,7 +579,7 @@ class QueueDelegate(QStyledItemDelegate):
         tr = QRect(r.left() + 8, r.top() + 8, tw, th)
         tp = QPainterPath()
         trad = 5 if T.STYLE == "graphite" else (0 if T.STYLE == "eva" else 2)
-        tp.addRoundedRect(tr, trad, trad)
+        tp.addRoundedRect(QRectF(tr), trad, trad)
         p.setClipPath(tp)
         p.fillRect(tr, QColor("#2B2F36"))
         thumb = getattr(job, "thumb", None)
@@ -604,7 +604,7 @@ class QueueDelegate(QStyledItemDelegate):
             pw, ph = pf.horizontalAdvance(word) + 16, pf.height() + 3
             pr = QRect(round(r.right() - 8 - pw), round(r.center().y() - ph / 2), round(pw), round(ph))
             cy, lx = pr.center().y() + 0.5, pr.left() + 4.5
-            p.setPen(Qt.NoPen)
+            p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(fg)
             if shape == "run":
                 p.drawRect(QRectF(lx - 4, cy - 4, 8, 8))
@@ -617,19 +617,19 @@ class QueueDelegate(QStyledItemDelegate):
                 p.drawPolygon(QPolygonF([QPointF(lx, cy - 5), QPointF(lx + 5, cy), QPointF(lx, cy + 5),
                                          QPointF(lx - 5, cy)]))
             else:
-                p.setBrush(Qt.NoBrush)
+                p.setBrush(Qt.BrushStyle.NoBrush)
                 p.setPen(QPen(fg, 1))
                 p.drawRect(QRectF(lx - 3.5, cy - 3.5, 7, 7))
             p.setPen(fg)
-            p.drawText(pr.adjusted(12, 0, 0, 0), Qt.AlignVCenter | Qt.AlignRight, word)
+            p.drawText(pr.adjusted(12, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, word)
         else:
             pw, ph = pf.horizontalAdvance(text) + 14, pf.height() + 3
             pr = QRect(round(r.right() - 8 - pw), round(r.center().y() - ph / 2), round(pw), round(ph))
             pp = QPainterPath()
-            pp.addRoundedRect(pr, ph / 2, ph / 2)
+            pp.addRoundedRect(QRectF(pr), ph / 2, ph / 2)
             p.fillPath(pp, bg)
             p.setPen(fg)
-            p.drawText(pr, Qt.AlignCenter, text)
+            p.drawText(pr, Qt.AlignmentFlag.AlignCenter, text)
         # text
         x = tr.right() + 10
         avail = pr.left() - 8 - x
@@ -637,14 +637,14 @@ class QueueDelegate(QStyledItemDelegate):
         p.setFont(self.name_font)
         p.setPen(QColor(T.TEXT))
         y = r.top() + 8
-        p.drawText(QRect(x, y, avail, round(nf.height())), Qt.AlignLeft | Qt.AlignVCenter,
-                   nf.elidedText(job.label.split("  [")[0], Qt.ElideRight, avail))
+        p.drawText(QRect(x, y, avail, round(nf.height())), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                   nf.elidedText(job.label.split("  [")[0], Qt.TextElideMode.ElideRight, avail))
         mf = QFontMetricsF(self.meta_font)
         p.setFont(self.meta_font)
         p.setPen(QColor(T.MUTED))
         p.drawText(QRect(x, round(y + nf.height() + 2), avail, round(mf.height())),
-                   Qt.AlignLeft | Qt.AlignVCenter,
-                   mf.elidedText(self.win.job_meta(job), Qt.ElideRight, avail))
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                   mf.elidedText(self.win.job_meta(job), Qt.TextElideMode.ElideRight, avail))
         p.restore()
 
     @staticmethod
@@ -789,14 +789,14 @@ class GuidePage(QWidget):
              "8-frame: per chunk \u00d7 chunks", "Total (8-frame)", "Recommendation"])
         self.table.verticalHeader().setVisible(False)
         self.table.setShowGrid(False)
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.table.setSelectionMode(QAbstractItemView.NoSelection)
-        self.table.setFocusPolicy(Qt.NoFocus)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         hh = self.table.horizontalHeader()
-        hh.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        hh.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         for c in range(6):
-            hh.setSectionResizeMode(c, QHeaderView.ResizeToContents)
-        hh.setSectionResizeMode(6, QHeaderView.Stretch)
+            hh.setSectionResizeMode(c, QHeaderView.ResizeMode.ResizeToContents)
+        hh.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
         rowh = round(QFontMetricsF(T.ui_font(9)).height() * 2.3)
         self.table.verticalHeader().setDefaultSectionSize(rowh)
         self.table.setFixedHeight(rowh * len(guide.BENCH) + rowh + 4)
@@ -874,9 +874,11 @@ JP_CAPTIONS = {"Shot": "\u64ae\u5f71", "Render": "\u6f14\u7b97", "Output": "\u51
 
 # ============================================================================== main window
 class MainWindow(QMainWindow):
-    def __init__(self, source_frame=None):
+    def __init__(self, source_frame=None, camera_name="", focal_mm=None):
         super().__init__()
         self.source_frame = source_frame
+        self.shot_camera = camera_name
+        self.shot_focal_mm = focal_mm
         self.setWindowTitle(f"Make Depth — {source_frame.name}" if source_frame else "Depth Pro 2")
         self.settings = core.load_settings()
         st = self.settings
@@ -1045,7 +1047,7 @@ class MainWindow(QMainWindow):
             src = src.copy(min(xs), min(ys), max(xs) - min(xs) + 2, max(ys) - min(ys) + 2)
         screen = QApplication.primaryScreen()
         dpr = screen.devicePixelRatio() if screen else 2.0
-        img = src.scaledToHeight(round(height * dpr), Qt.SmoothTransformation)
+        img = src.scaledToHeight(round(height * dpr), Qt.TransformationMode.SmoothTransformation)
         pm = QPixmap.fromImage(img)
         pm.setDevicePixelRatio(dpr)
         return pm
@@ -1092,7 +1094,7 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------------ render page
     def _build_render_page(self):
-        self.split = QSplitter(Qt.Horizontal)
+        self.split = QSplitter(Qt.Orientation.Horizontal)
         self.split.setHandleWidth(1)
         self.split.setChildrenCollapsible(False)
 
@@ -1124,15 +1126,15 @@ class MainWindow(QMainWindow):
         self.qview.setObjectName("Queue")
         self.qview.setModel(self.model)
         self.qview.setItemDelegate(QueueDelegate(self))
-        self.qview.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.qview.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.qview.setMouseTracking(True)
         self.qview.setUniformItemSizes(True)
-        self.qview.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.qview.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.qview.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.qview.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.qview.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.qview.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         ll.addWidget(self.qview, 1)
         self.drop_hint = label("Drop videos, EXR sequences\nor images anywhere", "Faint")
-        self.drop_hint.setAlignment(Qt.AlignCenter)
+        self.drop_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.drop_hint.setStyleSheet(f"border: 1px dashed {T.LINE_STRONG}; border-radius: 8px;"
                                      f"padding: 12px; margin: 6px 10px 0 10px;")
         ll.addWidget(self.drop_hint)
@@ -1176,7 +1178,7 @@ class MainWindow(QMainWindow):
                 b = W.GlassButton("", pad=(10, 3), font=T.ui_font(9), tooltip=tip, glyph=glyph)
                 b.clicked.connect(lambda _=False, s=step: (self.preview.stop_play(),
                                                            self.preview.step(s)))
-            b.setFocusPolicy(Qt.NoFocus)
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             self.transport.append(b)
             tr.addWidget(b)
         tr.addSpacing(10)
@@ -1187,8 +1189,8 @@ class MainWindow(QMainWindow):
         tr.addWidget(self.range_lab)
         tr.addSpacing(16)
         self.pv_status = W.ElidedLabel("", "Faint")
-        self.pv_status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.pv_status.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.pv_status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.pv_status.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         tr.addWidget(self.pv_status, 1)
         tr.addSpacing(12)
         self.auto_toggle = W.Toggle(True)
@@ -1200,7 +1202,7 @@ class MainWindow(QMainWindow):
         self.range_spin.setRange(0, 30)
         self.range_spin.setProperty("mono", True)
         self.range_spin.setFixedWidth(42)
-        self.range_spin.setAlignment(Qt.AlignCenter)
+        self.range_spin.setAlignment(Qt.AlignmentFlag.AlignCenter)
         tr.addWidget(self.range_spin)
         cl.addLayout(tr)
         self.split.addWidget(centre)
@@ -1217,7 +1219,7 @@ class MainWindow(QMainWindow):
     def _build_inspector(self):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setMinimumWidth(280)
         body = W.Deco("inspector", "SYS.03")
         lay = QVBoxLayout(body)
@@ -1235,7 +1237,7 @@ class MainWindow(QMainWindow):
         self.back_combo = QComboBox()
         self.back_combo.addItems([core.FILMBACK_CUSTOM] + [n for n, _ in core.FILMBACK_PRESETS])
         for i, (n, w) in enumerate(core.FILMBACK_PRESETS):
-            self.back_combo.setItemData(i + 1, f"{n}: {w:.2f} mm wide", Qt.ToolTipRole)
+            self.back_combo.setItemData(i + 1, f"{n}: {w:.2f} mm wide", Qt.ItemDataRole.ToolTipRole)
         self.back_combo.setMinimumWidth(190)
         self.back_combo.setMaximumWidth(220)
         s.row("Filmback", self.back_combo)
@@ -1288,7 +1290,7 @@ class MainWindow(QMainWindow):
         for sp in (self.win_spin, self.ovl_spin):
             sp.setProperty("mono", True)
             sp.setFixedWidth(56)
-            sp.setAlignment(Qt.AlignRight)
+            sp.setAlignment(Qt.AlignmentFlag.AlignRight)
         adv.row("Window", self.win_spin)
         adv.row("Overlap", self.ovl_spin)
         r.form.addWidget(adv)
@@ -1369,8 +1371,8 @@ class MainWindow(QMainWindow):
         self._sync_chunk_seg()
         om = st.get("output_mode", "source")
         self.t_exr.setChecked(om == "exr" or st.get("out_exr", True))
-        self.t_png.setChecked(om != "exr" and st.get("out_png16", True))
-        self.t_mp4.setChecked(om != "exr" and st.get("out_mp4", True))
+        self.t_png.setChecked(om != "exr" and st.get("out_png16", False))
+        self.t_mp4.setChecked(om != "exr" and st.get("out_mp4", False))
         self.out_edit.setText(st.get("output_dir", ""))
         self.out_edit.setCursorPosition(len(self.out_edit.text()))  # show the folder name end
         self.save_seg.set_index(1 if om == "folder" else 0)
@@ -1505,9 +1507,9 @@ class MainWindow(QMainWindow):
         right.setVisible(vis)
         self.viewer.tools[2].setChecked(not vis)
         if vis and self.source_frame is None:
-            self.qview.setFocus(Qt.OtherFocusReason)
+            self.qview.setFocus(Qt.FocusReason.OtherFocusReason)
         else:
-            self.viewer.setFocus(Qt.OtherFocusReason)
+            self.viewer.setFocus(Qt.FocusReason.OtherFocusReason)
 
     # --------------------------------------------------------------------- chunks
     def _sync_chunk_seg(self):
@@ -1657,12 +1659,12 @@ class MainWindow(QMainWindow):
 
     def selected_jobs(self):
         rows = sorted(i.row() for i in self.qview.selectionModel().selectedRows())
-        return [self.jobs[self.model.item(r).data(Qt.UserRole)] for r in rows]
+        return [self.jobs[self.model.item(r).data(Qt.ItemDataRole.UserRole)] for r in rows]
 
     def _row_of(self, job):
         ji = self.jobs.index(job)
         for r in range(self.model.rowCount()):
-            if self.model.item(r).data(Qt.UserRole) == ji:
+            if self.model.item(r).data(Qt.ItemDataRole.UserRole) == ji:
                 return r
         return -1
 
@@ -1749,10 +1751,13 @@ class MainWindow(QMainWindow):
             job.nframes = len(job.seq.frames) if job.kind == "exr" else None
             job.thumb = job.depth_thumb = None
             job.pill = None
+            if self.source_frame is not None:
+                job.shot_camera = self.shot_camera
+                job.focal_mm = self.shot_focal_mm
             job.probed = False  # fps / size / frame count arrive from the ThumbLoader thread
             self.jobs.append(job)
             it = QStandardItem()
-            it.setData(len(self.jobs) - 1, Qt.UserRole)
+            it.setData(len(self.jobs) - 1, Qt.ItemDataRole.UserRole)
             it.setEditable(False)
             self.model.appendRow(it)
             self.thumbs.inq.put(job)
@@ -1796,10 +1801,10 @@ class MainWindow(QMainWindow):
         rows = sorted((i.row() for i in self.qview.selectionModel().selectedRows()), reverse=True)
         if len(rows) > 1 and QMessageBox.question(
                 self, "Depth Pro 2", f"Remove {len(rows)} jobs from the queue?\n"
-                "(Files on disk are not touched.)") != QMessageBox.Yes:
+                "(Files on disk are not touched.)") != QMessageBox.StandardButton.Yes:
             return
         for r in rows:
-            job = self.jobs[self.model.item(r).data(Qt.UserRole)]
+            job = self.jobs[self.model.item(r).data(Qt.ItemDataRole.UserRole)]
             job.status = "Removed"
             if self.preview.job is job:
                 self.preview.clear()
@@ -1821,7 +1826,7 @@ class MainWindow(QMainWindow):
         if self.worker:
             return
         for r in reversed(range(self.model.rowCount())):
-            job = self.jobs[self.model.item(r).data(Qt.UserRole)]
+            job = self.jobs[self.model.item(r).data(Qt.ItemDataRole.UserRole)]
             if job.status in ("Done", "Failed", "Cancelled"):
                 job.status = "Removed"
                 if self.preview.job is job:
@@ -1839,7 +1844,7 @@ class MainWindow(QMainWindow):
                                              for j in self.selected_jobs()))
         m.addSeparator()
         a = m.addAction("Remove", self.remove_selected)
-        a.setShortcut(QKeySequence.Delete)
+        a.setShortcut(QKeySequence.StandardKey.Delete)
         a.setEnabled(has and not self.worker)
         a = m.addAction("Clear finished", self.clear_finished)
         a.setEnabled(not self.worker)
@@ -1854,7 +1859,7 @@ class MainWindow(QMainWindow):
         cur = self.qview.currentIndex()
         job = sel[0]
         if cur.isValid() and self.qview.selectionModel().isSelected(cur):
-            job = self.jobs[self.model.itemFromIndex(cur).data(Qt.UserRole)]
+            job = self.jobs[self.model.itemFromIndex(cur).data(Qt.ItemDataRole.UserRole)]
         if getattr(job, "probed", True) and not getattr(job, "unreadable", False):
             self.preview.show_job(job)
         elif self.preview.job is not None:
@@ -2202,7 +2207,7 @@ class MainWindow(QMainWindow):
             name = seqio.resolve_colourspace(name)
         self.colourspace = name
         self.cs_actions[name].setChecked(True)
-        text = self.cs_button.fontMetrics().elidedText(name, Qt.ElideRight, self.cs_button.width() - 30)
+        text = self.cs_button.fontMetrics().elidedText(name, Qt.TextElideMode.ElideRight, self.cs_button.width() - 30)
         self.cs_button.setText(text.replace("&", "&&"))
         self.cs_button.setToolTip(name)
 
@@ -2377,7 +2382,7 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "Depth Pro 2", "Nothing queued. Drop some files first.")
             return
         preset = core.MODELS[model_key_for(MODEL_CODES[self.model_seg.index])]
-        paths = ensure_models((preset, "depthpro2-fov"), self, qt="PySide6")
+        paths = ensure_models((preset, "depthpro2-fov"), self)
         if paths is None:
             return
         self.persist()
@@ -2564,10 +2569,10 @@ class MainWindow(QMainWindow):
 
     # --------------------------------------------------------------------- input
     def eventFilter(self, obj, e):
-        if e.type() == QEvent.KeyPress and self.isActiveWindow():
+        if e.type() == QEvent.Type.KeyPress and self.isActiveWindow():
             fw = QApplication.focusWidget()
             k, mods = e.key(), e.modifiers()
-            if k == Qt.Key_R and mods & Qt.ControlModifier:
+            if k == Qt.Key.Key_R and mods & Qt.KeyboardModifier.ControlModifier:
                 self.start()
                 return True
             if isinstance(fw, (QLineEdit, QAbstractSpinBox, QPlainTextEdit, QComboBox,
@@ -2575,26 +2580,26 @@ class MainWindow(QMainWindow):
                 return False
             if self.pages.currentIndex() != 0:
                 return False
-            step = 10 if mods & Qt.ShiftModifier else 1
-            if k == Qt.Key_Space:
+            step = 10 if mods & Qt.KeyboardModifier.ShiftModifier else 1
+            if k == Qt.Key.Key_Space:
                 self.preview.toggle_play()
-            elif k == Qt.Key_Left:
+            elif k == Qt.Key.Key_Left:
                 self.preview.stop_play()
                 self.preview.step(-step)
-            elif k == Qt.Key_Right:
+            elif k == Qt.Key.Key_Right:
                 self.preview.stop_play()
                 self.preview.step(step)
-            elif k == Qt.Key_Home:
+            elif k == Qt.Key.Key_Home:
                 self.preview.stop_play()
                 self.preview.step("home")
-            elif k == Qt.Key_End:
+            elif k == Qt.Key.Key_End:
                 self.preview.stop_play()
                 self.preview.step("end")
-            elif k == Qt.Key_D and not mods:
+            elif k == Qt.Key.Key_D and not mods:
                 self.preview.depth_now()
-            elif k == Qt.Key_F and not mods:
+            elif k == Qt.Key.Key_F and not mods:
                 self.toggle_focus()
-            elif k == Qt.Key_Delete and self.source_frame is None and self.selected_jobs():
+            elif k == Qt.Key.Key_Delete and self.source_frame is None and self.selected_jobs():
                 self.remove_selected()
             else:
                 return False
@@ -2619,7 +2624,7 @@ class MainWindow(QMainWindow):
 
     def dragEnterEvent(self, e):
         if e.mimeData().hasUrls():
-            e.setDropAction(Qt.CopyAction)
+            e.setDropAction(Qt.DropAction.CopyAction)
             e.accept()
             if self.card.isVisible():  # a drag dismisses the finish card at once
                 self.card.setVisible(False)
@@ -2629,7 +2634,7 @@ class MainWindow(QMainWindow):
     def dragMoveEvent(self, e):
         # accept every move explicitly: an ignored move makes Windows refuse the drop
         if e.mimeData().hasUrls():
-            e.setDropAction(Qt.CopyAction)
+            e.setDropAction(Qt.DropAction.CopyAction)
             e.accept()
         else:
             e.ignore()
@@ -2639,7 +2644,7 @@ class MainWindow(QMainWindow):
         if not paths:
             self.write_log("Drop ignored: no files in it.")
             return
-        e.setDropAction(Qt.CopyAction)
+        e.setDropAction(Qt.DropAction.CopyAction)
         e.accept()
         try:
             self.tab_seg.set_index(0, emit=True)
@@ -2656,7 +2661,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):
         if self.worker and QMessageBox.question(
-                self, "Depth Pro 2", "A render is running. Quit anyway?") != QMessageBox.Yes:
+                self, "Depth Pro 2", "A render is running. Quit anyway?") != QMessageBox.StandardButton.Yes:
             e.ignore()
             return
         self.persist()
@@ -2682,7 +2687,7 @@ def _install_excepthook(win):
     sys.excepthook = hook
 
 
-def main(prepare_app=None, *, source_frame=None):
+def main(prepare_app=None, *, source_frame=None, camera_name="", focal_mm=None):
     if sys.platform == "win32":
         try:
             import ctypes
@@ -2690,6 +2695,8 @@ def main(prepare_app=None, *, source_frame=None):
         except Exception:
             pass
     app = QApplication(sys.argv)
+    from input_behaviour import install_input_wheel_guard
+    install_input_wheel_guard(app)
     if prepare_app is not None and not prepare_app(app):
         return
     app.setApplicationName("Depth Pro 2")
@@ -2698,7 +2705,7 @@ def main(prepare_app=None, *, source_frame=None):
     app.setPalette(T.palette())
     app.setFont(T.ui_font(9))
     app.setStyleSheet(T.stylesheet())
-    win = MainWindow(source_frame)
+    win = MainWindow(source_frame, camera_name, focal_mm)
     _install_excepthook(win)
     if source_frame:
         screen = win.screen().availableGeometry()

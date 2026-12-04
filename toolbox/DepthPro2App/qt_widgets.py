@@ -7,11 +7,11 @@ import math
 from typing import Callable
 
 import numpy as np
-from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation
-from PySide6.QtGui import (QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter,
+from PyQt6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QEasingCurve, QPropertyAnimation
+from PyQt6.QtGui import (QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter,
                            QPainterPath, QPen, QPixmap, QPolygonF)
-from PySide6.QtWidgets import (QAbstractButton, QGraphicsOpacityEffect, QHBoxLayout, QLabel,
+from PyQt6.QtWidgets import (QAbstractButton, QGraphicsOpacityEffect, QHBoxLayout, QLabel,
                                QSizePolicy, QVBoxLayout, QWidget)
 import random
 from pathlib import Path
@@ -59,12 +59,12 @@ def theme_path(r: QRectF, graphite_radius: float, slant=0.0) -> QPainterPath:
 def np_to_qimage(arr: np.ndarray) -> QImage:
     arr = np.ascontiguousarray(arr)
     h, w = arr.shape[:2]
-    return QImage(arr.data, w, h, 3 * w, QImage.Format_RGB888).copy()
+    return QImage(arr.data, w, h, 3 * w, QImage.Format.Format_RGB888).copy()
 
 
 def luminance_samples(pm: QPixmap, n=6) -> list[list[float]]:
     """n x n grid of linear-light luminance (0-1) samples of a pixmap."""
-    img = pm.toImage().scaled(n, n, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+    img = pm.toImage().scaled(n, n, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
     out = []
     for y in range(img.height()):
         row = []
@@ -102,11 +102,11 @@ def blur_pixmap(pm: QPixmap, factor=10) -> QPixmap:
     if pm.isNull():
         return pm
     w, h = pm.width(), pm.height()
-    small = pm.scaled(max(1, w // factor), max(1, h // factor), Qt.IgnoreAspectRatio,
-                      Qt.SmoothTransformation)
+    small = pm.scaled(max(1, w // factor), max(1, h // factor), Qt.AspectRatioMode.IgnoreAspectRatio,
+                      Qt.TransformationMode.SmoothTransformation)
     small = small.scaled(max(1, w // (factor // 2)), max(1, h // (factor // 2)),
-                         Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-    out = small.scaled(w, h, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+                         Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    out = small.scaled(w, h, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
     out.setDevicePixelRatio(pm.devicePixelRatio())
     return out
 
@@ -135,7 +135,7 @@ class ElidedLabel(QLabel):
 
     def _apply(self):
         fm = self.fontMetrics()
-        el = fm.elidedText(self._full, Qt.ElideRight, max(0, self.width() - 2))
+        el = fm.elidedText(self._full, Qt.TextElideMode.ElideRight, max(0, self.width() - 2))
         if el in ("", "\u2026") or fm.horizontalAdvance(el) < fm.horizontalAdvance("\u2026abcd"):
             el = ""  # too narrow: hide rather than show a fragment
         QLabel.setText(self, el)
@@ -156,16 +156,16 @@ class GlassButton(QAbstractButton):
         self.radius = radius
         self._font = font or T.ui_font(9, 600 if variant == "tint" else 400)
         self.setFont(self._font)
-        self.setCursor(Qt.PointingHandCursor)
-        self.setAttribute(Qt.WA_Hover)
-        self.setFocusPolicy(Qt.TabFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         if tooltip:
             self.setToolTip(tooltip)
         self.backdrop: Callable[[QRect], QPixmap | None] | None = None
         self._kbd = False
 
     def focusInEvent(self, e):
-        self._kbd = e.reason() in (Qt.TabFocusReason, Qt.BacktabFocusReason)
+        self._kbd = e.reason() in (Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason)
         super().focusInEvent(e)
 
     def set_glyph(self, g):
@@ -176,7 +176,7 @@ class GlassButton(QAbstractButton):
         if not T.flat():
             return self._font
         f = T.ui_font(self._font.pointSizeF(), 700 if self.variant == "tint" else 600)
-        f.setLetterSpacing(QFont.AbsoluteSpacing, 0.8)
+        f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.8)
         return f
 
     def _cur_text(self):
@@ -186,7 +186,7 @@ class GlassButton(QAbstractButton):
         """Triangles and bars at one consistent size (transport controls)."""
         s = QFontMetricsF(self._font).height() * 0.42
         c = r.center()
-        p.setPen(Qt.NoPen)
+        p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(colour)
 
         def tri(cx, left):
@@ -275,9 +275,9 @@ class GlassButton(QAbstractButton):
             p.setPen(QPen(line, 1))
             p.drawPath(path)
             colour = QColor(line if (eva or danger) else T.TEXT)
-        if self.hasFocus() and self._kbd and self.focusPolicy() != Qt.NoFocus:
-            p.setPen(QPen(QColor(T.TEXT), 1, Qt.DashLine))
-            p.setBrush(Qt.NoBrush)
+        if self.hasFocus() and self._kbd and self.focusPolicy() != Qt.FocusPolicy.NoFocus:
+            p.setPen(QPen(QColor(T.TEXT), 1, Qt.PenStyle.DashLine))
+            p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(r.adjusted(-1, -1, 1, 1))
         if self.glyph:
             self._draw_glyph(p, r, colour)
@@ -285,11 +285,11 @@ class GlassButton(QAbstractButton):
         p.setFont(self._cur_font())
         p.setPen(colour)
         tr = r.adjusted(0, 0, -8, 0) if (eva and v == "tint") else r
-        p.drawText(tr, Qt.AlignCenter, self._cur_text())
+        p.drawText(tr, Qt.AlignmentFlag.AlignCenter, self._cur_text())
 
     def paintEvent(self, _):
         with QPainter(self) as p:
-            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
             if T.flat():
                 self._paint_flat(p)
                 return
@@ -388,14 +388,14 @@ class GlassButton(QAbstractButton):
             # checked (e.g. active zoom / focus mode): accent rim + dot, keeps text contrast
             if self.isCheckable() and self.isChecked() and v == "clear":
                 p.setPen(QPen(rgba(T.DP_RED, 0.95), 1.5))
-                p.setBrush(Qt.NoBrush)
+                p.setBrush(Qt.BrushStyle.NoBrush)
                 p.drawPath(path)
-                p.setPen(Qt.NoPen)
+                p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(QColor(T.DP_RED))
                 p.drawEllipse(QPointF(r.center().x(), r.bottom() - 2.2), 1.6, 1.6)
 
             # focus ring (keyboard)
-            if self.hasFocus() and self._kbd and self.focusPolicy() != Qt.NoFocus:
+            if self.hasFocus() and self._kbd and self.focusPolicy() != Qt.FocusPolicy.NoFocus:
                 p.setPen(QPen(rgba(T.DP_RED, 0.8), 1.5))
                 p.drawRoundedRect(r.adjusted(-1, -1, 1, 1), rad + 1, rad + 1)
 
@@ -408,16 +408,16 @@ class GlassButton(QAbstractButton):
             p.setFont(self._font)
             if over_image:
                 p.setPen(rgba("#FFFFFF", 0.22) if bright else rgba("#000000", 0.55))
-                p.drawText(r.translated(0, 1), Qt.AlignCenter, self.text())
+                p.drawText(r.translated(0, 1), Qt.AlignmentFlag.AlignCenter, self.text())
             p.setPen(colour)
-            p.drawText(r, Qt.AlignCenter, self.text())
+            p.drawText(r, Qt.AlignmentFlag.AlignCenter, self.text())
 
 
 # --------------------------------------------------------------------------- segmented control
 class Segmented(QWidget):
     """Glass segmented control (2-4 options). Emits changed(index); index -1 = none selected."""
 
-    changed = Signal(int)
+    changed = pyqtSignal(int)
 
     def __init__(self, options, index=0, parent=None, font=None, pad=(10, 4), mono=False):
         super().__init__(parent)
@@ -428,20 +428,20 @@ class Segmented(QWidget):
         self._hover = -1
         self._enabled_items = [True] * len(self.options)
         self.setMouseTracking(True)
-        self.setCursor(Qt.PointingHandCursor)
-        self.setFocusPolicy(Qt.TabFocus)
-        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._kbd = False
 
     def focusInEvent(self, e):
-        self._kbd = e.reason() in (Qt.TabFocusReason, Qt.BacktabFocusReason)
+        self._kbd = e.reason() in (Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason)
         super().focusInEvent(e)
 
     def _cur_font(self):
         if not T.flat() or self._font.family() == T.mono_family():
             return self._font
         f = T.ui_font(self._font.pointSizeF(), 600)
-        f.setLetterSpacing(QFont.AbsoluteSpacing, 0.8)
+        f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.8)
         return f
 
     def _widths(self):
@@ -497,9 +497,9 @@ class Segmented(QWidget):
             self.set_index(i, emit=True)
 
     def keyPressEvent(self, e):
-        if e.key() in (Qt.Key_Left, Qt.Key_Right):
+        if e.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right):
             n = len(self.options)
-            i = (max(0, self.index) + (1 if e.key() == Qt.Key_Right else -1)) % n
+            i = (max(0, self.index) + (1 if e.key() == Qt.Key.Key_Right else -1)) % n
             self.set_index(i, emit=True)
         else:
             super().keyPressEvent(e)
@@ -520,18 +520,18 @@ class Segmented(QWidget):
             p.drawRect(r)
             p.setPen(QColor(T.ACCENT_TEXT) if sel else QColor(
                 (T.LABEL if eva else T.MUTED) if ok else T.FAINT))
-            p.drawText(r, Qt.AlignCenter, T.caps(text))
+            p.drawText(r, Qt.AlignmentFlag.AlignCenter, T.caps(text))
         if self.hasFocus() and self._kbd:
-            p.setPen(QPen(QColor(T.TEXT), 1, Qt.DashLine))
+            p.setPen(QPen(QColor(T.TEXT), 1, Qt.PenStyle.DashLine))
             p.drawRect(QRectF(self.rect()).adjusted(1, 1, -1, -1))
 
     def paintEvent(self, _):
         with QPainter(self) as p:
-            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
             if not self.isEnabled():
                 p.setOpacity(0.4)
             if T.flat():
-                p.setRenderHint(QPainter.Antialiasing, False)
+                p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
                 self._paint_flat(p)
                 return
             outer = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
@@ -575,7 +575,7 @@ class Segmented(QWidget):
                         p.setPen(QPen(hl, 1))
                         p.drawPath(sp)
                 p.setPen(QColor(T.TEXT if sel else (T.MUTED if self._enabled_items[i] else T.FAINT)))
-                p.drawText(r, Qt.AlignCenter, text)
+                p.drawText(r, Qt.AlignmentFlag.AlignCenter, text)
             if self.hasFocus() and self._kbd:
                 p.setPen(QPen(rgba(T.DP_RED, 0.8), 1.5))
                 p.drawRoundedRect(outer, rad, rad)
@@ -587,8 +587,8 @@ class Toggle(QAbstractButton):
         super().__init__(parent)
         self.setCheckable(True)
         self.setChecked(checked)
-        self.setCursor(Qt.PointingHandCursor)
-        self.setFocusPolicy(Qt.TabFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
     def sizeHint(self):
         h = round(QFontMetricsF(T.ui_font(9)).height() * 0.95)
@@ -596,23 +596,23 @@ class Toggle(QAbstractButton):
 
     def paintEvent(self, _):
         with QPainter(self) as p:
-            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
             if not self.isEnabled():
                 p.setOpacity(0.4)
             s = self.sizeHint()
             r = QRectF(0.5, (self.height() - s.height()) / 2 + 0.5, s.width() - 1, s.height() - 1)
             on = self.isChecked()
             if T.STYLE == "eva":
-                p.setRenderHint(QPainter.Antialiasing, False)
+                p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
                 c = QColor(T.DP_RED if on else T.FAINT)
                 p.setPen(QPen(c, 1))
-                p.setBrush(Qt.NoBrush)
+                p.setBrush(Qt.BrushStyle.NoBrush)
                 p.drawRect(r)
                 d = r.height() - 4
                 x = r.right() - 2 - d * 1.3 if on else r.left() + 2
                 p.fillRect(QRectF(x + 0.5, r.top() + 2.5, d * 1.3 - 1, d - 1), c)
                 if self.hasFocus():
-                    p.setPen(QPen(QColor(T.TEXT), 1, Qt.DashLine))
+                    p.setPen(QPen(QColor(T.TEXT), 1, Qt.PenStyle.DashLine))
                     p.drawRect(r.adjusted(-2, -2, 2, 2))
                 return
             path = QPainterPath()
@@ -626,11 +626,11 @@ class Toggle(QAbstractButton):
                 p.fillPath(path, QColor(T.LINE_STRONG))
             d = r.height() - 4
             x = r.right() - 2 - d if on else r.left() + 2
-            p.setPen(Qt.NoPen)
+            p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(T.SAND if T.STYLE == "eoe" else "#FFFFFF"))
             p.drawEllipse(QRectF(x, r.top() + 2, d, d))
             if self.hasFocus():
-                p.setBrush(Qt.NoBrush)
+                p.setBrush(Qt.BrushStyle.NoBrush)
                 p.setPen(QPen(rgba("#FFFFFF", 0.6), 1))
                 p.drawRoundedRect(r.adjusted(-1, -1, 1, 1), r.height() / 2 + 1, r.height() / 2 + 1)
 
@@ -646,7 +646,7 @@ class Section(QWidget):
         self.nested = nested
         lay.setSpacing(7)
         self.header = QWidget()
-        self.header.setCursor(Qt.PointingHandCursor)
+        self.header.setCursor(Qt.CursorShape.PointingHandCursor)
         hl = QHBoxLayout(self.header)
         hl.setContentsMargins(0, 0, 0, 0)
         hl.setSpacing(6)
@@ -779,10 +779,10 @@ class GradientBar(QWidget):
             if T.flat():
                 self._paint_flat(p)
                 return
-            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
             r = QRectF(self.rect())
             rad = r.height() / 2
-            p.setPen(Qt.NoPen)
+            p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(T.RAISED))
             p.drawRoundedRect(r, rad, rad)
             if self.dim:
@@ -807,8 +807,8 @@ class GradientBar(QWidget):
 class Timeline(QWidget):
     """Frame ruler: playhead, depth-ready / pending / working marks; click or drag to seek."""
 
-    seek = Signal(int)
-    wheel_step = Signal(int)
+    seek = pyqtSignal(int)
+    wheel_step = pyqtSignal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -821,7 +821,7 @@ class Timeline(QWidget):
         self._font = T.mono_font(7.5)
         fm = QFontMetricsF(self._font)
         self.setFixedHeight(round(fm.height() * 1.4 + 30))
-        self.setCursor(Qt.PointingHandCursor)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def _track(self):
         fm = QFontMetricsF(self._font)
@@ -847,7 +847,7 @@ class Timeline(QWidget):
         self._seek_at(e.position().x())
 
     def mouseMoveEvent(self, e):
-        if e.buttons() & Qt.LeftButton:
+        if e.buttons() & Qt.MouseButton.LeftButton:
             self._seek_at(e.position().x())
 
     def wheelEvent(self, e):
@@ -870,7 +870,7 @@ class Timeline(QWidget):
 
     def paintEvent(self, _):
         with QPainter(self) as p:
-            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
             tr = self._track()
             path = QPainterPath()
             rad = 6 if T.STYLE == "graphite" else (0 if T.STYLE == "eva" else 2)
@@ -881,7 +881,7 @@ class Timeline(QWidget):
             if not self.count:
                 p.setPen(QColor(T.FAINT))
                 p.setFont(T.ui_font(8.5))
-                p.drawText(tr, Qt.AlignCenter, "No clip loaded")
+                p.drawText(tr, Qt.AlignmentFlag.AlignCenter, "No clip loaded")
                 return
             x0, x1 = self._x0x1()
             cell = (x1 - x0) / self.count
@@ -964,9 +964,9 @@ class Viewer(QWidget):
     """Source / depth viewer. Modes: 'side' (side by side), 'wipe' (drag divider), 'depth'.
     Zoom: fit or 1:1 (100 % of the preview image, drag to pan). Hover shows the distance."""
 
-    hovered = Signal(str)
-    wheel_step = Signal(int)
-    focus_toggled = Signal()
+    hovered = pyqtSignal(str)
+    wheel_step = pyqtSignal(int)
+    focus_toggled = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1106,8 +1106,8 @@ class Viewer(QWidget):
         pm.setDevicePixelRatio(dpr)
         pm.fill(QColor(T.BG))
         with QPainter(pm) as p:
-            p.setRenderHint(QPainter.SmoothPixmapTransform)
-            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
             s_slot, d_slot = self._slots()
 
             def draw(img, slot, clip=None):
@@ -1117,7 +1117,7 @@ class Viewer(QWidget):
                 path.addRoundedRect(slot, 7, 7)
                 p.setClipPath(path)
                 if clip is not None:
-                    p.setClipRect(clip, Qt.IntersectClip)
+                    p.setClipRect(clip, Qt.ClipOperation.IntersectClip)
                 p.drawImage(r, img)
                 p.restore()
                 return r
@@ -1128,7 +1128,7 @@ class Viewer(QWidget):
                 p.fillPath(path, QColor(T.PANEL))
                 p.setPen(QColor(T.FAINT))
                 p.setFont(T.ui_font(9))
-                p.drawText(slot, Qt.AlignCenter | Qt.TextWordWrap, text)
+                p.drawText(slot, Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap, text)
 
             if self.src is None and self.dep is None:
                 placeholder(QRectF(self.rect()).adjusted(10, 4, -10, -4), self.empty_text)
@@ -1190,7 +1190,7 @@ class Viewer(QWidget):
         p.fillPath(path, rgba("#000000", alpha if T.STYLE == "graphite" else 0.8))
         p.setPen(rgba("#FFFFFF", 0.9) if T.STYLE == "graphite" else
                  QColor(T.DP_RED if T.STYLE == "eva" else T.SAND))
-        p.drawText(r, Qt.AlignCenter, T.caps(text) if not mono else text)
+        p.drawText(r, Qt.AlignmentFlag.AlignCenter, T.caps(text) if not mono else text)
 
     def paintEvent(self, _):
         dpr = self.devicePixelRatioF()
@@ -1199,7 +1199,7 @@ class Viewer(QWidget):
             self._render_base()
         with QPainter(self) as p:
             p.drawPixmap(0, 0, self._base)
-            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
             s_slot, d_slot = self._slots()
             if T.flat() and T.DETAILS:  # tick ruler along the top edge (outside the images)
                 col = rgba(T.FAINT, 0.7)
@@ -1222,7 +1222,7 @@ class Viewer(QWidget):
                     if img is not None:
                         rects.append(self._img_rect(img, slot).intersected(slot))
                 p.save()
-                p.setRenderHint(QPainter.Antialiasing, False)
+                p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
                 p.setPen(QPen(col, 2))
                 for r in rects:
                     k = min(16.0, r.width() / 6, r.height() / 6)
@@ -1301,7 +1301,7 @@ class Viewer(QWidget):
             pp.addRoundedRect(tr, 3, 3)
             p.fillPath(pp, rgba("#000000", 0.45))
             p.setPen(rgba("#FFFFFF", 0.9))
-            p.drawText(tr, Qt.AlignCenter, txt)
+            p.drawText(tr, Qt.AlignmentFlag.AlignCenter, txt)
 
     # ---- interaction --------------------------------------------------------------------
     def _hover_pos(self, pos: QPointF):
@@ -1349,7 +1349,7 @@ class Viewer(QWidget):
         self.update()
 
     def mousePressEvent(self, e):
-        if e.button() != Qt.LeftButton:
+        if e.button() != Qt.MouseButton.LeftButton:
             return
         self._wipe_before = self.wipe
         if self.mode == "wipe":
@@ -1362,7 +1362,7 @@ class Viewer(QWidget):
                 return
         if self.zoom_1to1:
             self._drag = ("pan", e.position(), QPointF(self.pan))
-            self.setCursor(Qt.ClosedHandCursor)
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
 
     def mouseReleaseEvent(self, _):
         self._drag = None
@@ -1385,7 +1385,7 @@ class Viewer(QWidget):
         self.set_zoom(1.0 if self.zoom > 1.0 else 2.0, e.position())
 
     def wheelEvent(self, e):
-        if e.modifiers() & Qt.ControlModifier:
+        if e.modifiers() & Qt.KeyboardModifier.ControlModifier:
             steps = [1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0]
             up = e.angleDelta().y() > 0
             cur = min(range(len(steps)), key=lambda i: abs(steps[i] - self.zoom))
@@ -1400,7 +1400,7 @@ def draw_cross(p: QPainter, c: QPointF, size: float, colour, glow=True):
     """Thin cross of light (End of Evangelion 'done' marker)."""
     col = QColor(colour)
     p.save()
-    p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
     if glow:
         p.setPen(QPen(rgba(col, 0.25), 3.2))
         p.drawLine(QPointF(c.x(), c.y() - size), QPointF(c.x(), c.y() + size * 1.25))
@@ -1418,9 +1418,9 @@ def hex_tile(colour: str) -> QPixmap:
     if colour not in _HEX:
         w, h = 28, 48.5
         pm = QPixmap(56, 97)
-        pm.fill(Qt.transparent)
+        pm.fill(Qt.GlobalColor.transparent)
         with QPainter(pm) as p:
-            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
             p.scale(2, 2)
             p.setPen(QPen(QColor(colour), 0.8))
             poly = QPolygonF([QPointF(14, 0), QPointF(28, 8.08), QPointF(28, 24.25), QPointF(14, 32.33),
@@ -1482,7 +1482,7 @@ class Deco(QWidget):
                         p.drawLine(QPointF(x, y + 3.5), QPointF(x + 7, y + 3.5))
                     if self.pid:
                         f = T.mono_font(6.5)
-                        f.setLetterSpacing(QFont.AbsoluteSpacing, 1.4)
+                        f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.4)
                         p.setFont(f)
                         p.setPen(rgba(T.FAINT, 0.9))
                         fm = QFontMetricsF(f)
@@ -1516,7 +1516,7 @@ class Deco(QWidget):
                 sand.setColorAt(1, QColor(T.SAND))
                 p.fillRect(QRectF(0, r.bottom() - 5, r.width(), 5), sand)
                 if T.DETAILS:  # a few dark monolith shards at the edges
-                    p.setRenderHint(QPainter.Antialiasing)
+                    p.setRenderHint(QPainter.RenderHint.Antialiasing)
                     for x, w, h, a in ((6, 11, 30, -8), (23, 7, 17, 6), (r.width() - 22, 12, 26, 7), (r.width() - 39, 7, 14, -5)):
                         p.save()
                         p.translate(x + w / 2, r.bottom() - 5)
@@ -1529,8 +1529,8 @@ class Deco(QWidget):
                     self._stars_paint(p, r, 0.35)
 
     def _stars_paint(self, p, r, alpha):
-        p.setRenderHint(QPainter.Antialiasing)
-        p.setPen(Qt.NoPen)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
         for i, (x, y, s, ph) in enumerate(self._stars):
             if self.role == "header" and x > 0.62:
                 continue
@@ -1549,7 +1549,7 @@ def load_logo(height_px: int, dpr: float) -> QPixmap | None:
         return None
     # crop transparent margins once
     xs = ys = None
-    small = img.scaled(200, 200, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    small = img.scaled(200, 200, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
     pts = [(x, y) for y in range(small.height()) for x in range(small.width())
            if small.pixelColor(x, y).alpha() > 30]
     if pts:
@@ -1557,7 +1557,7 @@ def load_logo(height_px: int, dpr: float) -> QPixmap | None:
         x0, x1 = min(a for a, _ in pts) * k, (max(a for a, _ in pts) + 1) * k
         y0, y1 = min(b for _, b in pts) * k, (max(b for _, b in pts) + 1) * k
         img = img.copy(int(x0), int(y0), int(x1 - x0), int(y1 - y0))
-    out = QPixmap.fromImage(img.scaledToHeight(round(height_px * dpr), Qt.SmoothTransformation))
+    out = QPixmap.fromImage(img.scaledToHeight(round(height_px * dpr), Qt.TransformationMode.SmoothTransformation))
     out.setDevicePixelRatio(dpr)
     return out
 
@@ -1568,15 +1568,15 @@ class Brand(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._logo = None
-        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
 
     def sizeHint(self):
         return QSize(300, 40)
 
     def paintEvent(self, _):
         with QPainter(self) as p:
-            p.setRenderHint(QPainter.Antialiasing)
-            p.setRenderHint(QPainter.SmoothPixmapTransform)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             h = self.height()
             dpr = self.devicePixelRatioF()
             if self._logo is None or abs(self._logo.height() / dpr - (h - 6)) > 1:
@@ -1629,7 +1629,7 @@ class SevenSeg(QWidget):
         self.text = "--:--.--"
         self.colour = None
         self.caption = ""
-        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
 
     def set_text(self, t, colour=None, caption=""):
         if (t, colour, caption) != (self.text, self.colour, self.caption):
@@ -1660,18 +1660,18 @@ class SevenSeg(QWidget):
                 p.setPen(QPen(rgba(col, 0.25), 3))
                 p.setBrush(c)
             else:
-                p.setPen(Qt.NoPen)
+                p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(c)
             p.drawPolygon(poly)
 
     def paintEvent(self, _):
         with QPainter(self) as p:
-            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
             col = QColor(self.colour or (T.DP_RED if T.STYLE == "eva" else T.SAND))
             h = self.height() - 8
             w = h * 0.52
             cap_f = T.ui_font(6.5, 700)
-            cap_f.setLetterSpacing(QFont.AbsoluteSpacing, 1.2)
+            cap_f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.2)
             fm = QFontMetricsF(cap_f)
             x = 2.0
             if self.caption:
@@ -1683,7 +1683,7 @@ class SevenSeg(QWidget):
             y = 4.0
             for ch in self.text:
                 if ch in ":.":
-                    p.setPen(Qt.NoPen)
+                    p.setPen(Qt.PenStyle.NoPen)
                     p.setBrush(col)
                     d = max(2.0, w * 0.2)
                     if ch == ":":
@@ -1725,7 +1725,7 @@ class TitleCard(QWidget):
             self._anim.setDuration(450)
             self._anim.setStartValue(0.0)
             self._anim.setEndValue(1.0)
-            self._anim.setEasingCurve(QEasingCurve.OutCubic)
+            self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
             self._anim.start()
         else:
             self._fx.setOpacity(1.0)  # hard cut, like the show's cards
@@ -1755,8 +1755,8 @@ class TitleCard(QWidget):
 
     def paintEvent(self, _):
         with QPainter(self) as p:
-            p.setRenderHint(QPainter.Antialiasing)
-            p.setRenderHint(QPainter.SmoothPixmapTransform)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             r = QRectF(self.rect())
             if T.STYLE == "eoe":
                 sky = QRectF(0, 0, r.width(), r.height() * 0.80)
@@ -1771,7 +1771,7 @@ class TitleCard(QWidget):
                 p.fillRect(sea, g2)
                 p.fillRect(QRectF(0, sea.bottom(), r.width(), r.height() - sea.bottom()), QColor(T.SAND))
                 rnd = random.Random(9)
-                p.setPen(Qt.NoPen)
+                p.setPen(Qt.PenStyle.NoPen)
                 for _ in range(160):
                     p.setBrush(rgba("#FFFFFF", rnd.uniform(0.2, 0.9)))
                     p.drawEllipse(QPointF(rnd.random() * r.width(), rnd.random() * r.height() * 0.72),
@@ -1816,7 +1816,7 @@ class Lamps(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.states = [("ok", ""), ("ok", ""), ("ok", "")]
-        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
 
     def set_states(self, states):
         self.states = states
@@ -1830,15 +1830,15 @@ class Lamps(QWidget):
 
     def paintEvent(self, _):
         with QPainter(self) as p:
-            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
             ok = sum(1 for s, _ in self.states if s == "ok")
             if T.STYLE == "eoe":  # night backing chip over the red sea
-                p.setPen(Qt.NoPen)
+                p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(rgba(T.BG, 0.82))
                 p.drawRoundedRect(QRectF(self.rect()).adjusted(0, 2, 0, -2), 3, 3)
                 p.translate(6, 0)
             f = T.ui_font(7.5, 700)
-            f.setLetterSpacing(QFont.AbsoluteSpacing, 1.0)
+            f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.0)
             p.setFont(f)
             fm = QFontMetricsF(f)
             lab = f"CHECKS {ok}/3"
@@ -1849,7 +1849,7 @@ class Lamps(QWidget):
             cy = self.height() / 2
             for s, _ in self.states:
                 c = QColor({"ok": T.OK, "warn": T.WARN}.get(s, T.ERR))
-                p.setPen(Qt.NoPen)
+                p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(c)
                 if s == "ok":
                     p.drawEllipse(QPointF(x + 4, cy), 3.6, 3.6)
@@ -1887,7 +1887,7 @@ class SpeedGraph(QWidget):
                 p.drawLine(QPointF(r.left() + r.width() * i / 4, r.top()), QPointF(r.left() + r.width() * i / 4, r.bottom()))
             if len(self.samples) < 2:
                 return
-            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
             hi = max(self.samples) * 1.15 or 1
             n = len(self.samples)
             pts = [QPointF(r.left() + r.width() * i / max(1, n - 1), r.bottom() - 2 - (r.height() - 4) * v / hi)
@@ -1904,7 +1904,7 @@ class HazardBanner(QWidget):
         self.text = ""
         self.setVisible(False)
         self.setFixedHeight(46)
-        self.setCursor(Qt.PointingHandCursor)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip("Click to dismiss")
         self._t = QTimer(self, singleShot=True, timeout=lambda: self.setVisible(False))
 
@@ -1926,7 +1926,7 @@ class HazardBanner(QWidget):
                 p.save()
                 for band in (QRectF(0, 0, r.width(), 7), QRectF(0, r.height() - 7, r.width(), 7)):
                     p.setClipRect(band)
-                    p.setPen(Qt.NoPen)
+                    p.setPen(Qt.PenStyle.NoPen)
                     p.setBrush(col)
                     x = -20.0
                     while x < r.width() + 20:
@@ -1938,15 +1938,15 @@ class HazardBanner(QWidget):
                 p.setPen(QPen(col, 1.5))
                 p.drawRect(r.adjusted(1, 1, -1, -1))
             f = T.ui_font(10.5, 800)
-            f.setLetterSpacing(QFont.AbsoluteSpacing, 2.0)
+            f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 2.0)
             p.setFont(f)
             p.setPen(col)
             head = "WARNING" if T.STYLE == "eva" else "\u25C6  ATTENTION"
             fm = QFontMetricsF(f)
-            p.drawText(QRectF(14, 0, 200, r.height()), Qt.AlignVCenter | Qt.AlignLeft, head)
+            p.drawText(QRectF(14, 0, 200, r.height()), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, head)
             p.setFont(T.mono_font(8.5))
             p.drawText(QRectF(28 + fm.horizontalAdvance(head), 0, r.width() - 60 - fm.horizontalAdvance(head), r.height()),
-                       Qt.AlignVCenter | Qt.AlignLeft | Qt.TextWordWrap, self.text)
+                       Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap, self.text)
 
 
 class Hatch(QWidget):
@@ -1958,7 +1958,7 @@ class Hatch(QWidget):
 
     def paintEvent(self, _):
         with QPainter(self) as p:
-            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
             p.setClipRect(self.rect())
             p.setPen(QPen(rgba(T.DP_RED, 0.4), 2))
             for x in range(-self.height(), self.width() + 4, 7):

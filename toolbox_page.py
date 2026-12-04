@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
 
 import copy_speed_ramps_up
 from board_session import BoardSessions
-from job_board import BoardWindow, board_url, boards_enabled
+from job_board import BoardWindow, board_url, board_view_class, boards_enabled
 
 
 def _connect_to_resolve():
@@ -44,6 +44,12 @@ class BoardsTab(QWidget):
         super().__init__(tabs)
         self.tabs, self.toolbox = tabs, toolbox
         self.editor = None
+        if board_view_class() is not None:
+            # Select a composited surface before the main window is shown.
+            # Adding WebEngine to a visible raster window recreates its X11 window.
+            from PyQt6.QtOpenGLWidgets import QOpenGLWidget
+            self._surface_widget = QOpenGLWidget(self)
+            self._surface_widget.hide()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.message = QLabel('Select a job on a configured ShotBox server.')

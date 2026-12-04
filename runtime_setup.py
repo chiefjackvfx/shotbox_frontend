@@ -42,7 +42,7 @@ DEFAULT_PYTHON = default_python()
 FRONTEND_MODULES = (
     "PyQt6.QtWidgets", "yaml", "requests", "psutil", "av", "numpy", "PIL.Image",
     "OpenImageIO", "OpenEXR", "PyOpenColorIO", "cv2", "pyperclip", "openpyxl",
-    "opentimelineio", "depth_pro_2.cli", "PySide6.QtWidgets",
+    "opentimelineio", "depth_pro_2.cli", "PyQt6.QtNetwork",
 )
 INFERENCE_MODULES = (
     "torch", "torchvision", "torchaudio", "transformers", "ltx_pipelines.ic_lora",
@@ -78,20 +78,12 @@ if (sys.version_info[:2] != required or sys.implementation.name != "cpython"
 '''
 PROBE = INTERPRETER_CHECK + r'''
 import importlib
-import subprocess
 from importlib.metadata import version
 import json
 modules, expected = json.loads(sys.argv[2])
 for module in modules:
     try:
-        if module.startswith("PySide6."):
-            # Depth Pro and the PyQt frontend use separate GUI processes.
-            result = subprocess.run([sys.executable, "-c", "from PySide6 import QtNetwork, QtWidgets"],
-                                    capture_output=True, text=True, check=False)
-            if result.returncode:
-                errors.append("Depth Pro Qt: " + result.stderr.strip())
-        else:
-            importlib.import_module(module)
+        importlib.import_module(module)
     except Exception as exc:
         errors.append(f"{module}: {exc}")
 for package, wanted in expected.items():

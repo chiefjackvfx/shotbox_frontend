@@ -1667,7 +1667,9 @@ class ShotCard(QWidget):
         if not filesIO.job_path_available(self, self.shot_dir):
             return
         try:
-            open_tool(self, source_frame=source_frame)
+            from media_colourspace import shot_depth_lens
+            camera, focal = shot_depth_lens(self.data.get("notes"))
+            open_tool(self, source_frame=source_frame, camera_name=camera, focal_mm=focal)
         except (OSError, RuntimeError) as exc:
             QMessageBox.warning(self, "Make Depth", str(exc))
 

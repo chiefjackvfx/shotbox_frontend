@@ -55,8 +55,9 @@ class Boards(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication(['board-test'])
 
     def setUp(self):
-        flag = patch.dict(os.environ, SHOTBOX_BOARDS_ENABLED='1')
+        flag = patch.dict(os.environ)
         flag.start()
+        os.environ.pop('SHOTBOX_BOARDS_ENABLED', None)
         self.addCleanup(flag.stop)
         self.server = ThreadingHTTPServer(('127.0.0.1', 0), Fixture)
         self.server.paths = []
@@ -124,6 +125,26 @@ class Boards(unittest.TestCase):
         self.assertTrue(self.box.isVisible())
 
     @unittest.skipUnless(QWebEngineView, 'optional WebEngine not installed')
+    def test_first_boards_visit_preserves_native_window(self):
+        from PyQt6.QtWidgets import QTabWidget
+        if self.app.platformName() != 'xcb':
+            self.skipTest('embedded Boards requires X11')
+        tabs = QTabWidget()
+        self.addCleanup(tabs.close)
+        box = ToolboxPage()
+        self.addCleanup(box.close_tools)
+        box.bind_job_board(lambda: self.job, lambda: self.base)
+        tabs.addTab(box, 'Toolbox')
+        board = box.create_boards_tab(tabs)
+        tabs.show()
+        self.assertTrue(QTest.qWaitForWindowExposed(tabs))
+        native_id = int(tabs.winId())
+        self.assertIsNone(board.editor)
+        tabs.setCurrentWidget(board)
+        self.wait(lambda: board.editor.view.title() == 'Fixture')
+        self.assertEqual(int(tabs.winId()), native_id)
+
+    @unittest.skipUnless(QWebEngineView, 'optional WebEngine not installed')
     def test_tab_logout_revokes_both_views(self):
         from PyQt6.QtWidgets import QTabWidget
         self.start_toolbox()
@@ -141,6 +162,7 @@ class Boards(unittest.TestCase):
 
     def test_gate_and_unsafe_settings(self):
         self.start_toolbox()
+        self.assertTrue(self.box.board_button.isEnabled())
         for self.base in ('https://name:secret@localhost', 'https://localhost/?token=x', 'file:///tmp'):
             self.box.refresh_job_board()
             self.assertFalse(self.box.board_button.isEnabled())

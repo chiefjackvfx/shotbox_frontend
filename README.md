@@ -7,10 +7,11 @@ beside the version number, for example `2h 30m left today`. It refreshes while
 ShotBox runs and when returning to the app, shows zero after 6 PM, and resets
 for the next day.
 
-## Job Boards (desktop pilot)
+## Job Boards
 
-Set `SHOTBOX_BOARDS_ENABLED=1` for the desktop process and enable the board route
-on the configured ShotBox server. Select a job, then **Toolbox → Open Job Board**.
+Select a job and open the **Boards** tab or **Toolbox → Open Job Board**.
+Boards is available by default on desktops connected to a Boards-enabled server.
+Set `SHOTBOX_BOARDS_ENABLED=0` to disable it on a workstation.
 If you are already signed in to ShotBox in your default browser, choose **Open in browser**.
 This opens the original job URL there; it does not sign the embedded window in.
 For embedded boards, sign in to Django once per dashboard session. Reopening a

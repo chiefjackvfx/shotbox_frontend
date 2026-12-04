@@ -7,9 +7,8 @@ the existing PyQt6 6.11.0, Qt6 6.11.2 and sip 13.13.0 pins. The installer checks
 all five versions and imports both WebEngine modules in addition to the normal
 desktop/Matte checks. Unsupported platforms fail before runtime mutation.
 
-Installation does not enable Boards. The frontend remains opt-in through
-`SHOTBOX_BOARDS_ENABLED=1`; the server's existing Boards switch and permissions
-must also allow the job. Omitting `--with-boards` keeps the existing installer
+The Boards tab is enabled by default. Set `SHOTBOX_BOARDS_ENABLED=0` to disable
+it on a workstation. The server must enable Boards and allow access to the job. Omitting `--with-boards` keeps the existing installer
 behavior; it does not uninstall an already installed WebEngine package.
 
 `sh setup_runtime.sh --qualify-python313 --with-boards` writes installation,

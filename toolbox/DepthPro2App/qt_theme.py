@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
+from PyQt6.QtGui import QColor, QFont, QFontDatabase, QPalette
 
 # Palette (brief: dark graphite, one DP2 accent)
 BG = "#111114"
@@ -121,7 +121,7 @@ def serif_font(px: float, stretch=72) -> QFont:
     """Mechanically compressed title type (the show squeezes Matisse EB horizontally)."""
     f = QFont(serif_family())
     f.setPixelSize(max(1, round(px)))
-    f.setWeight(QFont.Black)
+    f.setWeight(QFont.Weight.Black)
     f.setStretch(stretch)
     return f
 
@@ -144,13 +144,13 @@ def mono_family():
 def mono_font(pt=9.0, bold=False) -> QFont:
     f = QFont(mono_family())
     f.setPointSizeF(pt)
-    f.setStyleHint(QFont.Monospace)
+    f.setStyleHint(QFont.StyleHint.Monospace)
     if bold:
-        f.setWeight(QFont.DemiBold)
+        f.setWeight(QFont.Weight.DemiBold)
     return f
 
 
-def ui_font(pt=9.0, weight=QFont.Normal) -> QFont:
+def ui_font(pt=9.0, weight=QFont.Weight.Normal) -> QFont:
     f = QFont(ui_family())
     f.setPointSizeF(pt)
     f.setWeight(weight if isinstance(weight, QFont.Weight) else QFont.Weight(int(weight)))
@@ -160,21 +160,21 @@ def ui_font(pt=9.0, weight=QFont.Normal) -> QFont:
 def palette() -> QPalette:
     p = QPalette()
     c = QColor
-    p.setColor(QPalette.Window, c(BG))
-    p.setColor(QPalette.WindowText, c(TEXT))
-    p.setColor(QPalette.Base, c(BG))
-    p.setColor(QPalette.AlternateBase, c(PANEL))
-    p.setColor(QPalette.Text, c(TEXT))
-    p.setColor(QPalette.PlaceholderText, c(FAINT))
-    p.setColor(QPalette.Button, c(RAISED))
-    p.setColor(QPalette.ButtonText, c(TEXT))
-    p.setColor(QPalette.Highlight, c(DP_RED))
-    p.setColor(QPalette.HighlightedText, c(ACCENT_TEXT))
-    p.setColor(QPalette.ToolTipBase, c(RAISED))
-    p.setColor(QPalette.ToolTipText, c(TEXT))
-    p.setColor(QPalette.Link, c(DP_RED))
-    for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
-        p.setColor(QPalette.Disabled, role, c(FAINT))
+    p.setColor(QPalette.ColorRole.Window, c(BG))
+    p.setColor(QPalette.ColorRole.WindowText, c(TEXT))
+    p.setColor(QPalette.ColorRole.Base, c(BG))
+    p.setColor(QPalette.ColorRole.AlternateBase, c(PANEL))
+    p.setColor(QPalette.ColorRole.Text, c(TEXT))
+    p.setColor(QPalette.ColorRole.PlaceholderText, c(FAINT))
+    p.setColor(QPalette.ColorRole.Button, c(RAISED))
+    p.setColor(QPalette.ColorRole.ButtonText, c(TEXT))
+    p.setColor(QPalette.ColorRole.Highlight, c(DP_RED))
+    p.setColor(QPalette.ColorRole.HighlightedText, c(ACCENT_TEXT))
+    p.setColor(QPalette.ColorRole.ToolTipBase, c(RAISED))
+    p.setColor(QPalette.ColorRole.ToolTipText, c(TEXT))
+    p.setColor(QPalette.ColorRole.Link, c(DP_RED))
+    for role in (QPalette.ColorRole.WindowText, QPalette.ColorRole.Text, QPalette.ColorRole.ButtonText):
+        p.setColor(QPalette.ColorGroup.Disabled, role, c(FAINT))
     return p
 
 

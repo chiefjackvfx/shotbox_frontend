@@ -62,7 +62,23 @@ def bound_file(projects, binding, relative):
 
 
 def boards_enabled():
-    return os.getenv("SHOTBOX_BOARDS_ENABLED") == "1"
+    return os.getenv("SHOTBOX_BOARDS_ENABLED", "1") == "1"
+
+
+def board_view_class():
+    if (platform.system() != 'Linux' or platform.machine() != 'x86_64'
+            or QApplication.platformName() != 'xcb'):
+        return None
+    helper = os.environ.get('QTWEBENGINEPROCESS_PATH') or str(Path(
+        QLibraryInfo.path(QLibraryInfo.LibraryPath.LibraryExecutablesPath)) / 'QtWebEngineProcess')
+    if not os.path.isfile(helper) or not os.access(helper, os.X_OK):
+        return None
+    try:
+        from PyQt6.QtWebChannel import QWebChannel  # required by the isolated reveal bridge
+        from PyQt6.QtWebEngineWidgets import QWebEngineView
+    except (ImportError, OSError):
+        return None
+    return QWebEngineView
 
 
 def board_url(server, job):
@@ -183,22 +199,13 @@ class BoardWindow(QWidget):
         self.view = None
         self._epoch = 0
         self._board = url
-        try:
-            if (platform.system() != 'Linux' or platform.machine() != 'x86_64'
-                    or QApplication.platformName() != 'xcb'):
-                raise ImportError('Unqualified platform')
-            from PyQt6.QtWebEngineCore import QWebEngineSettings
-            helper = os.environ.get('QTWEBENGINEPROCESS_PATH') or str(Path(
-                QLibraryInfo.path(QLibraryInfo.LibraryPath.LibraryExecutablesPath)) / 'QtWebEngineProcess')
-            if not os.path.isfile(helper) or not os.access(helper, os.X_OK):
-                raise ImportError('Missing renderer helper')
-            from PyQt6.QtWebChannel import QWebChannel  # required by the isolated reveal bridge
-            from PyQt6.QtWebEngineWidgets import QWebEngineView
-        except (ImportError, OSError):
+        view_class = board_view_class()
+        if view_class is None:
             self.status.setText('Embedded browser unavailable. Open in browser to use your browser session.')
             self.resize(740, 100)
             return
-        view = QWebEngineView(self)
+        from PyQt6.QtWebEngineCore import QWebEngineSettings
+        view = view_class(self)
         view.setPage((sessions or BoardSessions()).page(url, view))
         if isinstance(artist_username, str) and artist_username and '@' not in artist_username:
             # A top-level document hint, never a navigation parameter or header.

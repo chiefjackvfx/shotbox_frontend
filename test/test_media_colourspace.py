@@ -96,3 +96,10 @@ def test_known_embedded_ei_is_not_labelled_as_assumed():
     result = detect_input_colourspace({'camera_make': 'ARRI', 'camera_model': 'ALEXA Mini LF', 'exposure_index': '800'})
     assert 'EI800 metadata' in result.reason
     assert 'assumed' not in result.reason
+
+
+def test_depth_lens_reads_primary_shot_card_notes():
+    from media_colourspace import shot_depth_lens
+    notes = "Camera: ARRI Alexa Mini LF\nFocal length: 37.5 mm\nV2 Camera: Sony Venice\nV2 Focal length: 50 mm"
+    assert shot_depth_lens(notes) == ("ARRI Alexa Mini LF", 37.5)
+    assert shot_depth_lens("Focal length: NaN\nV2 Focal length: 35 mm") == ("", None)

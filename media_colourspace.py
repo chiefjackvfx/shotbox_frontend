@@ -115,6 +115,21 @@ def detect_input_colourspace(metadata):
     return ColourspaceDetection(None, 'unknown', 'Input transform not identified; choose manually')
 
 
+def shot_depth_lens(notes):
+    """Read the primary plate labels written by camera_note_lines."""
+    camera, focal = "", None
+    for line in (notes or "").splitlines():
+        label, _, value = line.partition(":")
+        label = label.strip().casefold()
+        if label in ("camera", "v1 camera") and value.strip():
+            camera = value.strip()
+        elif label in ("focal length", "v1 focal length"):
+            parsed = lens_identity({"focal_length_mm": value})
+            if "focal_length_mm" in parsed:
+                focal = float(parsed["focal_length_mm"])
+    return camera, focal
+
+
 def camera_note_lines(clips):
     """Describe cameras, lenses and retimes, labelling secondary plates."""
     seen_cameras, seen_lenses, lines = set(), set(), []

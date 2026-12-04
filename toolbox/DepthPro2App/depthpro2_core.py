@@ -86,6 +86,7 @@ class Job:
     filmback_mm: float | None = None  # entered filmback width (None = from metadata / unknown)
     size: tuple[int, int] | None = None  # (w, h) of the frames the model sees, cached
     cam: object = None  # camera.CameraInfo from the file's metadata, cached
+    shot_camera: str = ""
     f_px_run: float | None = None  # focal in pixels used for the render (set at Start)
 
 
@@ -140,7 +141,27 @@ def job_camera(job):
                 job.cam = camera.from_exr(hdr, w, h)
         except Exception:
             job.cam = camera.CameraInfo()
+        if job.shot_camera:
+            job.cam = replace(job.cam, make="", model=job.shot_camera)
+            if not job.cam.sensor_w_mm:
+                preset = shot_camera_filmback(job.shot_camera)
+                if preset:
+                    name, width = preset
+                    job.cam.sensor_w_mm = width
+                    job.cam.sensor_source = f"shot card camera preset ({name})"
     return job.cam
+
+
+def shot_camera_filmback(camera_name):
+    """Use an exact camera or model preset; a measured EXR aperture takes priority."""
+    def normalize(name):
+        return "".join(c for c in name.casefold() if c.isalnum()).removeprefix("arri")
+
+    key = normalize(camera_name)
+    for name, width in FILMBACK_PRESETS:
+        if key in (normalize(name), normalize(name.removesuffix(" open gate"))):
+            return name, width
+    return None
 
 
 def job_filmback(job) -> tuple[float | None, str]:
