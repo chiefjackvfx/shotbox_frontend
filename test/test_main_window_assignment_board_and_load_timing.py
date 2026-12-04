@@ -128,6 +128,7 @@ class FakeNukeDash(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.open_board_nuke = mock.Mock()
         self.lock_clear_preview_requested = DummySignal()
         self.lock_clear_requested = DummySignal()
         self.lock_clear_preview_ready = DummySignal()

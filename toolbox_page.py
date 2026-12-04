@@ -66,7 +66,7 @@ class BoardsTab(QWidget):
 
     def refresh(self, job, url):
         if self.editor is not None:
-            if self.editor._board == url:
+            if self.editor.common_url == url:
                 return
             self.clear()
         if url is None:
@@ -224,7 +224,9 @@ class ToolboxPage(QWidget):
             tool_layout.addWidget(button)
             content_layout.addWidget(group)
 
-    def bind_job_board(self, active_job, server_url):
+    def bind_job_board(self, active_job, server_url, open_shot_nuke=None, artist_id=None):
+        self._artist_id = artist_id
+        self._open_shot_nuke = open_shot_nuke
         self._board_context = lambda: (active_job(), server_url())
         self.board_button.clicked.connect(self._open_job_board)
         self.refresh_job_board()
@@ -248,17 +250,31 @@ class ToolboxPage(QWidget):
         from http_help import DjangoAPI
         window = BoardWindow(parent, url, job.get('title') or job['id'],
                              self._board_sessions, embedded=embedded,
-                             artist_username=DjangoAPI.get_current_username())
+                             artist_username=DjangoAPI.get_current_username(),
+                             artist_id=self._artist_id() if self._artist_id else None)
+        window.open_shot_nuke = self._open_shot_nuke
         from board_pair_controls import attach
-        attach(window, url)
+        attach(window, window.common_url)
+        if embedded:
+            window.pop_out_requested.connect(lambda: self._open_job_board(selected=window._board))
+            def select(target):
+                tab = self.boards_tab
+                if tab.editor is window and target != window._board and window._board_target(target):
+                    tab.clear()
+                    tab.editor = self._board_view(tab, target, job, embedded=True)
+                    tab.message.hide()
+                    tab.layout().addWidget(tab.editor)
+            window.select_requested.connect(select)
         window.logged_out.connect(self.close_boards)
         return window
 
-    def _open_job_board(self):
+    def _open_job_board(self, *, selected=None):
         job, server = self._board_context()
         url = board_url(server, job)
         if url is None or not boards_enabled():
             return
+        if selected is not None:
+            url = selected
         key = url.toString()
         window = self.board_windows.get(key)
         if window is None:

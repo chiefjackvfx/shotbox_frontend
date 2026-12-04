@@ -4,11 +4,12 @@ The two shell assets are vendored from shotbox_boards/desktop, not imported
 from a sibling checkout. No standalone page/profile or external URL handlers.
 """
 import json
+import logging
 import re
 from pathlib import Path
 from uuid import uuid4
 
-from PyQt6.QtCore import QObject, Qt, QEvent, QSettings, pyqtSlot
+from PyQt6.QtCore import QObject, Qt, QEvent, pyqtSlot
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QApplication
 from job_board_shell_assets.input_shape import open_shape, set_header
@@ -26,11 +27,11 @@ class JobBoardShell(QObject):
         self.window, self.url, self.toolbar = window, url, toolbar
         self.page = window.view.page()
         self.token = None
-        self.active = self.through = self.hide_ui = False
+        self.active = self.through = False
         self.height = 0
-        self.settings = QSettings('Shotbox', 'JobBoardWindow')
-        self.glass = self.settings.value('glass', False, type=bool)
-        self.top = self.settings.value('top', False, type=bool)
+        self.glass = False
+        self.top = False
+        self.dock = None
         self.shape = open_shape(QApplication.platformName())
         if self.shape:
             self.destroyed.connect(lambda _, display=self.shape: display.close())
@@ -51,9 +52,12 @@ class JobBoardShell(QObject):
 
     def revoke(self, *_):
         self.token = None
+        if self.dock:
+            self.dock.close()
+            self.dock = None
         if self.through:
             set_header(self.shape, int(self.window.winId()), None)
-        self.through = self.hide_ui = False
+        self.through = False
         self.height = 0
         if self.active:
             self.active = False
@@ -82,6 +86,11 @@ class JobBoardShell(QObject):
         if key == 'ready' and not self.active:
             self.active = True
             self._frame(True)
+            from board_dock import DockReceiver, install_launcher
+            try:
+                self.dock = DockReceiver(self, install_launcher())
+            except (ImportError, OSError, ValueError) as error:
+                logging.getLogger(__name__).warning('Boards dock actions unavailable: %s', error)
         elif not self.active:
             return
         elif key == 'move':
@@ -97,18 +106,19 @@ class JobBoardShell(QObject):
             return
         elif key in ('top', 'glass'):
             setattr(self, key, not getattr(self, key))
-            self.settings.setValue(key, getattr(self, key))
             if key == 'top':
                 win.windowHandle().setFlag(Qt.WindowType.WindowStaysOnTopHint, self.top)
-        elif key == 'hide_ui' and not self.through:
-            self.hide_ui = not self.hide_ui
-        elif key == 'through' and self.shape and self.height and not self.hide_ui:
+        elif key == 'through' and self.shape:
+            if not self.through and not self.height:
+                return
             self.through = not self.through
             set_header(self.shape, int(win.winId()), self.height if self.through else None)
         elif re.fullmatch(r'header:[0-9]{1,5}', key):
+            if int(key[7:]) == 0:
+                return
             self.height = min(65535, int(key[7:]))
             if self.through:
-                set_header(self.shape, int(win.winId()), self.height or None)
+                set_header(self.shape, int(win.winId()), self.height)
         else:
             return
         self.render()
@@ -121,5 +131,5 @@ class JobBoardShell(QObject):
     def render(self):
         self.page.setBackgroundColor(QColor('transparent' if self.glass else '#101216'))
         state = dict(glass=self.glass, top=self.top, through=self.through,
-                     hide_ui=self.hide_ui, maximized=self.window.isMaximized())
+                     maximized=self.window.isMaximized())
         self.page.runJavaScript('globalThis.updateWindowMenu?.(' + json.dumps(state) + ')', 1)

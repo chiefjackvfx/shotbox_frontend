@@ -259,7 +259,9 @@ class MainWindow(QMainWindow):
 
         self.page_toolbox = ToolboxPage()
         self.page_toolbox.bind_job_board(self._get_active_job_data,
-                                        lambda: self._settings_manager.get('server_url', ''))
+                                        lambda: self._settings_manager.get('server_url', ''),
+                                        self.page_nukedash.open_board_nuke,
+                                        lambda: self._settings_manager.get("django_username"))
         self.page_nukedash.active_job_changed.connect(self.page_toolbox.refresh_job_board)
         self.page_nukedash.jobs_data_updated.connect(self.page_toolbox.refresh_job_board)
         from job_board import boards_enabled
@@ -874,6 +876,7 @@ class MainWindow(QMainWindow):
         elif key == "django_username":
             self.page_toolbox.close_boards()
             http_help.DjangoAPI.set_current_user_by_id(value)
+            self.page_toolbox.refresh_job_board()
             self._sync_automatic_nuke_time()
 
         elif key == "show_hidden_jobs":
@@ -1005,11 +1008,11 @@ class MainWindow(QMainWindow):
         """Handle server URL change."""
         self.page_toolbox.close_boards()
         self._update_server_url(url)
-        self.page_toolbox.refresh_job_board()
         self.page_timeline_review.reset_server()
         http_help.DjangoAPI.set_current_user_by_id(
             self._settings_manager.get("django_username")
         )
+        self.page_toolbox.refresh_job_board()
         self._sync_automatic_nuke_time()
 
     def _start_automatic_update_check(self) -> None:

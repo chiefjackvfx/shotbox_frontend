@@ -1,13 +1,18 @@
 """Real window regression; run on a private xcb display with WebEngine."""
+from pathlib import Path
+from unittest.mock import patch
+import tempfile
+import subprocess
 import os
 import threading
 import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from PyQt6 import sip
 from PyQt6.QtCore import Qt, QUrl, QEvent, QCoreApplication, QPoint
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QWidget, QPushButton
 try:
     from PyQt6.QtWebEngineWidgets import QWebEngineView
 except ImportError:
@@ -21,7 +26,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-Type', 'text/html')
         self.end_headers()
-        self.wfile.write(b'<header><b id="boardTitle">Job</b><div id="windowControls"></div></header>'
+        self.wfile.write(b'<style>body{margin:0}header{position:fixed;inset:0 0 auto;height:32px;display:flex}</style>'
+                         b'<header><b id="boardTitle">Job</b><button id="barVisibility" aria-pressed="false"></button><div id="windowControls"></div></header>'
                          b'<main id="board" tabindex="0"></main><div id="webDrop"></div>')
 
     def log_message(self, *args):
@@ -37,7 +43,12 @@ class JobShell(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         url = QUrl(f'http://127.0.0.1:{server.server_port}/job/7/board/')
-        win = BoardWindow(None, url, 'Fixture')
+        data = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.dict(os.environ, XDG_DATA_HOME=data))
+        dashboard = QWidget()
+        self.addCleanup(dashboard.close)
+        dashboard.show()
+        win = BoardWindow(dashboard, url, 'Fixture')
         try:
             win.show()
             frame = Qt.WindowType.FramelessWindowHint
@@ -59,13 +70,116 @@ class JobShell(unittest.TestCase):
                 coords = js(f"(()=>{{const r=document.querySelector('#windowControls [title=\"{label}\"]').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()")
                 QTest.mouseClick(win.view.focusProxy(), Qt.MouseButton.LeftButton,
                                  pos=QPoint(*map(int, coords)))
+            self.assertFalse(win.shell.top or win.shell.glass or win.shell.through)
+            self.assertTrue(js("document.querySelector('header').classList.contains('bar-fixed')"))
+            self.assertEqual(js("document.querySelector('#barVisibility').getAttribute('aria-pressed')"), 'true')
             js("document.querySelector('[title=Maximize]').click()")
             self.assertFalse(win.isMaximized())
+            self.assertEqual(js("document.querySelector('#windowControls [title=\"Always on top\"]').textContent"),
+                             'Always on top')
             click('Maximize')
             wait(win.isMaximized)
             click('Restore')
             wait(lambda: not win.isMaximized())
             self.assertTrue(js("typeof qt === 'undefined' && typeof boardShellReady === 'undefined'"))
+            self.assertEqual(js("document.querySelectorAll('#webDrop .window-option').length"), 4 + bool(win.shell.shape))
+            from board_dock import send
+            # Dock routing needs an EWMH window manager on the private display.
+            if os.environ.get('SHOTBOX_TEST_BOARD_DOCK'):
+                # Native clicks reach the bar and pass through the canvas.
+                from Xlib import X, Xatom, display, protocol
+                from Xlib.ext import xtest
+                connection = display.Display()
+                self.addCleanup(connection.close)
+                dashboard.setGeometry(win.geometry())
+                under = QPushButton('Underlying canvas target', dashboard)
+                under.setGeometry(20, 130, 180, 50)
+                under.setCheckable(True)
+                under.show()
+                win.raise_()
+
+                def native_click(point):
+                    xtest.fake_input(connection, X.MotionNotify, x=point.x(), y=point.y())
+                    for event in (X.ButtonPress, X.ButtonRelease):
+                        xtest.fake_input(connection, event, 1)
+                    connection.sync()
+
+                def toolbar_click(label):
+                    coords = js(f"""(()=>{{const r=document.querySelector('.board-mode-controls [title="{label}"]').getBoundingClientRect();
+                                          return [r.x+r.width/2,r.y+r.height/2]}})()""")
+                    native_click(win.view.mapToGlobal(QPoint(*map(int, coords))))
+
+                if not win.shell.top:
+                    click('Always on top')
+                    wait(lambda: win.shell.top)
+                # A separate X client can take focus and request a raise.
+                # Check the WM's actual stacking order, independently of Qt.
+                root = connection.screen().root
+                rival = root.create_window(40, 40, 300, 200, 0, X.CopyFromParent)
+                self.addCleanup(rival.destroy)
+                stacking = connection.intern_atom('_NET_CLIENT_LIST_STACKING')
+                active = connection.intern_atom('_NET_ACTIVE_WINDOW')
+
+                def focus_rival():
+                    rival.map()
+                    rival.configure(stack_mode=X.Above)
+                    request = protocol.event.ClientMessage(window=rival, client_type=active,
+                        data=(32, [2, X.CurrentTime, 0, 0, 0]))
+                    root.send_event(request, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+                    connection.sync()
+                    wait(lambda: root.get_full_property(active, Xatom.WINDOW).value[0] == rival.id)
+
+                def board_above_rival():
+                    order = list(root.get_full_property(stacking, Xatom.WINDOW).value)
+                    return order.index(int(win.winId())) > order.index(rival.id)
+
+                focus_rival()
+                wait(board_above_rival)
+                rival.unmap()
+                connection.sync()
+                toolbar_click('Click-through')
+                wait(lambda: win.shell.through)
+                native_click(under.mapToGlobal(under.rect().center()))
+                wait(under.isChecked)
+                before = win.shell.glass
+                toolbar_click('Transparent background')
+                wait(lambda: win.shell.glass != before)
+                toolbar_click('Click-through')
+                wait(lambda: not win.shell.through)
+                click('Always on top')
+                wait(lambda: not win.shell.top)
+                focus_rival()
+                wait(lambda: not board_above_rival())
+                rival.unmap()
+                connection.sync()
+                embedded = BoardWindow(dashboard, url, 'Embedded', embedded=True)
+                self.addCleanup(embedded.close)
+                embedded.show()
+                self.assertIsNone(embedded.shell)
+                other = BoardWindow(dashboard, url, 'Second pop-out')
+                self.addCleanup(lambda: other.close() if not sip.isdeleted(other) else None)
+                other.show()
+                wait(lambda: other.shell.active and other.shell.height > 0)
+                self.assertTrue(win.shell.glass)
+                self.assertFalse(other.shell.glass or other.shell.top or other.shell.through)
+                entry, = (Path(data) / 'applications').glob('*.desktop')
+                script = ("from gi.repository import Gio; import sys; "
+                          "Gio.DesktopAppInfo.new_from_filename(sys.argv[1]).launch_action(sys.argv[2],None)")
+                for key, action in [('top', 'BoardTop'), ('glass', 'BoardGlass'),
+                                    ('through', 'BoardThrough'),
+                                    ('through', 'BoardThrough'),
+                                    ('glass', 'BoardGlass'), ('top', 'BoardTop')]:
+                    previous = getattr(other.shell, key)
+                    first = getattr(win.shell, key)
+                    subprocess.run(['/usr/bin/python3', '-c', script, str(entry), action], check=True)
+                    wait(lambda: getattr(other.shell, key) != previous)
+                    self.assertEqual(getattr(win.shell, key), first)
+                    self.assertFalse(dashboard.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
+                other.close()
+                win.view.load(url.resolved(QUrl('/login/')))
+                wait(lambda: not win.shell.active)
+                self.assertFalse(send('glass'))
+
             win.view.load(url.resolved(QUrl('/login/')))
             wait(lambda: win.view.url().path() == '/login/' and win.status.isVisible())
             self.assertFalse(win.windowFlags() & frame)

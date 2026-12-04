@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import platform
+import re
 from pathlib import Path, PureWindowsPath
 from urllib.parse import unquote
 from uuid import uuid4
@@ -14,7 +15,7 @@ from path_mapping import PROJECTS_DRIVE_ROOT, convert_path
 from PyQt6 import sip
 from PyQt6.QtCore import QFile, QLibraryInfo, QIODevice, QObject, QEvent, QTimer, Qt, QUrl, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel
+from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QScrollArea, QFrame
 
 
 _drop_workers = ThreadPoolExecutor(max_workers=2, thread_name_prefix="board-file-drop")
@@ -46,7 +47,7 @@ def reveal_relative(url):
     return value if _relative(value) else None
 
 
-def bound_file(projects, binding, relative):
+def bound_file(projects, binding, relative, *, directory=False):
     if not _relative(binding) or '/' in binding or not _relative(relative):
         return None
     try:
@@ -54,7 +55,7 @@ def bound_file(projects, binding, relative):
             return None
         root = projects.resolve(strict=True) / binding
         target = (root / relative).resolve(strict=True)
-        if not root.is_symlink() and target.is_relative_to(root) and target.is_file():
+        if not root.is_symlink() and target.is_relative_to(root) and (target.is_dir() if directory else target.is_file()):
             return target
     except (OSError, RuntimeError, ValueError):
         pass
@@ -100,7 +101,24 @@ class _RevealBridge(QObject):
     """Only the isolated top-frame script gets this channel; never page JavaScript."""
     requested = pyqtSignal(str)
 
+    board_selected = pyqtSignal(QUrl)
+    catalog_changed = pyqtSignal(str)
+
+    @pyqtSlot(str)
+    def select(self, url):
+        self.board_selected.emit(QUrl(url))
+
+
+    @pyqtSlot(str)
+    def catalog(self, rows):
+        self.catalog_changed.emit(rows)
+
     folder_requested = pyqtSignal(str, str)
+    shot_requested = pyqtSignal(str, str, str, int, str)
+
+    @pyqtSlot(str, str, str, int, str)
+    def shot(self, action, binding, relative, shot_id, title):
+        self.shot_requested.emit(action, binding, relative, shot_id, title)
 
     @pyqtSlot(str, str)
     def folder(self, binding, relative):
@@ -111,13 +129,16 @@ class _RevealBridge(QObject):
         self.requested.emit(href)
 
 
-def _install_reveal(page, url, callback, shell, open_folder):
+def _install_reveal(page, url, callback, shell, open_folder, open_shot, catalog, select):
     from PyQt6.QtWebChannel import QWebChannel
     from PyQt6.QtWebEngineCore import QWebEngineScript
     channel = QWebChannel(page)
     bridge = _RevealBridge(channel)
     bridge.requested.connect(callback)
     bridge.folder_requested.connect(open_folder)
+    bridge.shot_requested.connect(open_shot)
+    bridge.catalog_changed.connect(catalog)
+    bridge.board_selected.connect(select)
     channel.registerObject('board', bridge)
     if shell is not None:
         channel.registerObject('windowShell', shell)
@@ -134,7 +155,34 @@ def _install_reveal(page, url, callback, shell, open_folder):
         if (location.href === {href}) globalThis.boardShellReady = new Promise(resolve =>
           new QWebChannel(qt.webChannelTransport, channel => {{
           resolve(channel.objects.windowShell);
+          const nav = document.querySelector('#canvas-selector');
+          if (nav) {{
+            document.documentElement.classList.add('native-board');
+            const sync = () => channel.objects.board.catalog(JSON.stringify(
+              [...nav.children].map(el => [el.tagName, el.textContent, el.getAttribute('href') || ''])));
+            nav.addEventListener('board-selected', () => {{
+              if (location.href === {href}) channel.objects.board.select(new URL(nav.dataset.selected, location.href).href);
+            }});
+            new MutationObserver(sync).observe(nav, {{childList:true}});
+            sync();
+          }}
+          document.documentElement.setAttribute('data-shotbox-shot-actions','');
           document.addEventListener('click', async e => {{
+            const shotAction = e.target.closest?.('button[data-shot-action][data-placement]');
+            if (shotAction) {{
+              e.preventDefault();
+              const {{placement, shotAction: action}} = shotAction.dataset;
+              if (!e.isTrusted || e.button !== 0 || location.href !== {href} || !/^[0-9]+$/.test(placement)) return;
+              try {{
+                const response = await fetch({href} + 'media/placements/' + placement + '/shot-actions/',
+                  {{credentials:'same-origin', redirect:'error', cache:'no-store', signal:AbortSignal.timeout(5000)}});
+                if (!response.ok) throw Error();
+                const data = await response.json();
+                if (location.href === {href}) channel.objects.board.shot(action, data.job_root_relative,
+                  data.actions[action] || '', data.shot_id || 0, data.shot_name);
+              }} catch {{if (location.href === {href}) channel.objects.board.shot(action,'','',0,'');}}
+              return;
+            }}
             const button = e.target.closest?.('button[data-job-file]');
             if (button) {{
               e.preventDefault();
@@ -167,8 +215,10 @@ def _install_reveal(page, url, callback, shell, open_folder):
 class BoardWindow(QWidget):
     closed = pyqtSignal()
     logged_out = pyqtSignal()
+    pop_out_requested = pyqtSignal()
+    select_requested = pyqtSignal(QUrl)
 
-    def __init__(self, parent, url, title, sessions=None, *, embedded=False, artist_username=None):
+    def __init__(self, parent, url, title, sessions=None, *, embedded=False, artist_username=None, artist_id=None):
         super().__init__(parent, Qt.WindowType.Widget if embedded else Qt.WindowType.Window)
         self.setWindowTitle(f"Job Board — {title}")
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -180,12 +230,28 @@ class BoardWindow(QWidget):
         recovery.setAutoFillBackground(True)
         toolbar = QHBoxLayout(recovery)
         layout.addWidget(recovery)
+        self._board = url
+        self.common_url = QUrl(url)
+        self.common_url.setPath(re.sub(r'/personal/[0-9]+/$', '/', url.path()))
+        self._selector = None
+        if embedded:
+            self._selector = QScrollArea(recovery)
+            self._selector.setFrameShape(QFrame.Shape.NoFrame)
+            self._selector.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self._selector.setWidgetResizable(True)
+            self._selector.setFixedHeight(37)
+            toolbar.addWidget(self._selector, 1)
         self.status = QLabel()
-        toolbar.addWidget(self.status, 1)
+        toolbar.addWidget(self.status, 0 if embedded else 1)
         self.retry = QPushButton('Retry')
         self.retry.setObjectName('retry_board')
         self.retry.hide()
         toolbar.addWidget(self.retry)
+        if embedded:
+            pop_out = QPushButton('Pop out')
+            pop_out.setObjectName('pop_out_board')
+            pop_out.clicked.connect(self.pop_out_requested.emit)
+            toolbar.addWidget(pop_out)
         browser = QPushButton('Open in browser')
         browser.setObjectName('open_browser')
         browser.clicked.connect(lambda: self._open_browser(url))
@@ -196,9 +262,10 @@ class BoardWindow(QWidget):
             pin.setCheckable(True)
             pin.toggled.connect(self._set_pinned)
             toolbar.addWidget(pin)
+        self.shell = None
         self.view = None
         self._epoch = 0
-        self._board = url
+        self.open_shot_nuke = None
         view_class = board_view_class()
         if view_class is None:
             self.status.setText('Embedded browser unavailable. Open in browser to use your browser session.')
@@ -223,13 +290,12 @@ class BoardWindow(QWidget):
                                    + json.dumps(artist_username[:32]) + ';')
                 view.page().scripts().insert(hint)
         self.view = view
-        self.shell = None
         if not embedded:
             from job_board_shell import JobBoardShell
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
             self.shell = JobBoardShell(self, url, recovery)
         view.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
-        _install_reveal(view.page(), url, self._reveal_link, self.shell, self._reveal)
+        _install_reveal(view.page(), url, self._reveal_link, self.shell, self._reveal, self._open_shot_action, self._update_selector, self.select_requested.emit)
         view.settings().setUnknownUrlSchemePolicy(
             QWebEngineSettings.UnknownUrlSchemePolicy.DisallowUnknownUrlSchemes)
         view.page().newWindowRequested.connect(self._open_image_source)
@@ -237,13 +303,48 @@ class BoardWindow(QWidget):
         QApplication.instance().installEventFilter(self)
         view.urlChanged.connect(self._invalidate)
         layout.addWidget(view, 1)
-        logout_url = url.resolved(QUrl('../../../logout/'))
+        logout_url = self.common_url.resolved(QUrl('../../../logout/'))
         self._logout_requested = False
         view.page().navigationRequested.connect(
             lambda request: self._navigation_started(request, logout_url))
-        self.retry.clicked.connect(lambda: view.load(url))
         view.loadFinished.connect(self._load_finished)
-        view.load(url)
+        from PyQt6.QtWebEngineCore import QWebEngineHttpRequest
+        initial = QWebEngineHttpRequest(url)
+        if type(artist_id) is int and artist_id > 0:
+            initial.setHeader(b'X-ShotBox-Board-Artist', str(artist_id).encode('ascii'))
+        self.retry.clicked.connect(lambda: view.load(initial))
+        view.load(initial)
+
+    def _board_target(self, target):
+        return (_origin(target) == _origin(self.common_url) and not target.userInfo()
+                and not target.hasQuery() and not target.hasFragment()
+                and re.fullmatch(re.escape(self.common_url.path()) + r'(?:personal/[0-9]+/)?', target.path()))
+
+    def _update_selector(self, raw):
+        if self._selector is None or self.view.url() != self._board:
+            return
+        rows = json.loads(raw)
+        container = QWidget()
+        bar = QHBoxLayout(container)
+        bar.setContentsMargins(0, 0, 0, 0)
+        for tag, label, href in rows:
+            if tag == 'SPAN':
+                bar.addWidget(QLabel(label))
+                continue
+            button = QPushButton(label)
+            if tag == 'A':
+                target = self._board.resolved(QUrl(href))
+                if not self._board_target(target):
+                    continue
+                button.setCheckable(True)
+                button.setChecked(target == self._board)
+                button.clicked.connect(lambda checked, url=target: self.select_requested.emit(url))
+            elif tag == 'BUTTON':
+                button.clicked.connect(lambda: self.view.page().runJavaScript(
+                    "document.querySelector('#canvas-selector button')?.click()"))
+            bar.addWidget(button)
+        bar.addStretch()
+        self._selector.setWidget(container)
 
     def _load_finished(self, ok):
         requested, self._logout_requested = self._logout_requested, False
@@ -252,7 +353,7 @@ class BoardWindow(QWidget):
             self.logged_out.emit()
             return
         self.retry.setVisible(not ok)
-        if ok and self.view.url().path() == self._board.resolved(QUrl('../../../login/')).path():
+        if ok and self.view.url().path() == self.common_url.resolved(QUrl('../../../login/')).path():
             self.status.setText('Sign in once here, or use Open in browser if already signed in there.')
         else:
             self.status.setText('' if ok else 'Board unavailable. Check the server, board access and feature flag.')
@@ -284,6 +385,10 @@ class BoardWindow(QWidget):
         if (not request.isMainFrame() or _origin(target) != _origin(self._board)
                 or target.userInfo()):
             request.reject()
+            return
+        if self._selector is not None and self._board_target(target) and target != self._board:
+            request.reject()
+            QTimer.singleShot(0, lambda: self.select_requested.emit(target) if not sip.isdeleted(self) else None)
             return
         self._invalidate()
         if request.url().matches(logout, ignored):
@@ -350,6 +455,30 @@ class BoardWindow(QWidget):
             self._drop_notice("Cannot locate this linked file on the job mount.")
         elif not reveal_file(path):
             self._drop_notice("Could not open the containing folder.")
+
+    def _open_shot_action(self, action, binding, relative, shot_id, title):
+        if self.view.url() != self._board:
+            return
+        folders = {'shot', 'matchmove', 'precomp', 'assets'}
+        if action not in folders | {'nuke', 'project'}:
+            return
+        target = bound_file(self._projects, binding, relative, directory=action in folders)
+        if target is None:
+            return self._drop_notice('This shot file or folder is unavailable on the job mount.')
+        try:
+            if action == 'nuke' and target.suffix.lower() == '.nk':
+                if self.open_shot_nuke and shot_id:
+                    self.open_shot_nuke(shot_id, title, str(target))
+                else:
+                    from filesIO import Folders
+                    Folders().open_file(str(target))
+            elif action == 'project' and target.suffix.lower() == '.3de':
+                from matchmove_helpers import open_3de_project
+                open_3de_project(str(target))
+            elif action in folders and not QDesktopServices.openUrl(QUrl.fromLocalFile(str(target))):
+                self._drop_notice('Could not open the shot folder.')
+        except (OSError, ValueError, RuntimeError) as exc:
+            self._drop_notice(f'Could not open the shot target: {exc}')
 
     def _drop_notice(self, reason):
         # The pop-out hides the Qt toolbar. Show the reason on the board itself.
@@ -458,6 +587,8 @@ class BoardWindow(QWidget):
         return True  # Never also deliver to Chromium's HTML drop handler.
 
     def closeEvent(self, event):
+        if self.shell:
+            self.shell.revoke()
         self._invalidate()
         self.closed.emit()
         super().closeEvent(event)

@@ -6,7 +6,23 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
+- [2026-12-04 12:01:23 PM +00:00] Select common or personal boards and pop out either canvas.
+
+- [2026-12-04 11:30:11 AM +00:00] Open shot scripts, projects, and folders from preview links.
+
+- [2026-12-04 11:03:11 AM +00:00] Add pop-out toolbar modes and keep click-through canvas-only.
+
+- [2026-12-04 10:47:34 AM +00:00] Pop out the current board directly from its tab.
+
+- [2026-12-04 10:44:48 AM +00:00] Control pop-out board modes from the ShotBox dock menu.
+
 ### Changed
+
+- [2026-12-04 11:11:13 AM +00:00] Start board pop-outs with visible menus and overlay modes off.
+
+- [2026-12-04 11:08:09 AM +00:00] Label Always on top and verify native window stacking.
+
+- [2026-12-04 11:06:05 AM +00:00] Remove Hide UI from board pop-outs and dock shortcuts.
 
 ### Fixed
 

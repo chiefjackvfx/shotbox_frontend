@@ -7,14 +7,22 @@ function installWindowMenu(url, token, supportsThrough) {
   const title = header?.querySelector('#boardTitle');
   if (!menu || !board || !controls || !title) return;
 
+  const visibility = header.querySelector('#barVisibility');
+  if (visibility) {
+    header.classList.add('bar-fixed');
+    visibility.setAttribute('aria-pressed','true');
+    visibility.title='Auto-hide menu bar';
+  }
+
   const style = document.createElement('style');
   style.textContent = `html.board-glass, html.board-glass body, html.board-glass #board {background:transparent}
-    html.board-ui-hidden body > :is(header,footer), html.board-ui-hidden :is(#empty,#marquee,.peer-cursor,.embed-badge,#world .resize) {display:none}
-    html.board-ui-hidden :is(.item.selected,#board:focus-visible) {outline:none}
     html.board-through body > header {inset:0 0 auto}
     #windowControls button {width:30px; height:26px; padding:0; background:transparent; border:0; font:16px/1 system-ui}
     #windowControls button:hover, #windowControls button[aria-pressed=true] {background:#443732;color:#ffba99}
-    #windowControls .resume-input {width:auto;padding:0 8px;font-size:12px}
+    .board-mode-controls {display:flex;align-items:center;gap:3px}
+    #windowControls .top-toggle {width:auto}
+    #windowControls .top-toggle, .board-mode-controls button {height:26px;padding:0 7px;white-space:nowrap;font:12px/1 system-ui}
+    .board-mode-controls button[aria-pressed=true] {background:#443732;color:#ffba99}
     #webDrop > .window-option {display:none}
     .board-popup .window-option[aria-checked=true]::after {content:'✓'}
     #boardTitle {cursor:move}`;
@@ -34,26 +42,29 @@ function installWindowMenu(url, token, supportsThrough) {
       if (parent === menu || event.detail > 0) board.focus({preventScroll:true});
     };
     parent.append(b);
-    if (['glass','top','through','hide_ui'].includes(key)) options.push([b,key,parent===menu?'aria-checked':'aria-pressed']);
+    if (['glass','top','through'].includes(key)) options.push([b,key,parent===menu?'aria-checked':'aria-pressed']);
     return b;
   }
-  button(menu,'hide_ui','Hide UI (reference view)');
   button(menu,'top','Always on top');
   button(menu,'glass','Transparent background');
   const menuMax = button(menu,'maximize','Maximize');
   for (const b of [menuMax, button(menu,'minimize','Minimize')]) {
     b.dataset.section='window'; b.setAttribute('role','menuitem');
   }
-  let resume;
+  const modes = document.createElement('div');
+  modes.className='board-mode-controls';
+  modes.setAttribute('role','group');
+  modes.setAttribute('aria-label','Canvas modes');
+  header.insertBefore(modes, header.querySelector('#barVisibility') || controls);
+  button(modes,'glass','Transparent background','Transparent BG');
   if (supportsThrough) {
     button(menu,'through','Click-through');
-    resume = button(controls,'through','Click-through','Resume editing');
-    resume.className='resume-input'; resume.hidden=true;
+    button(modes,'through','Click-through');
     // Use the revealed height, not bottom: the hover strip rests off-screen.
     const report = () => prompt(token,'header:'+Math.ceil(header.getBoundingClientRect().height*devicePixelRatio));
     new ResizeObserver(report).observe(header); window.addEventListener('resize',report);
   }
-  button(controls,'top','Always on top','⚲');
+  button(controls,'top','Always on top').className='top-toggle';
   button(controls,'minimize','Minimize','−');
   const max = button(controls,'maximize','Maximize','□');
   button(controls,'close','Close','×');
@@ -63,7 +74,7 @@ function installWindowMenu(url, token, supportsThrough) {
   // Catch only the outside four pixels. No overlay intercepts board gestures
   // or occludes the header's CSS hover target.
   const edgeAt = e => {
-    if (document.documentElement.matches('.board-maximized,.board-ui-hidden,.board-through') || document.querySelector('dialog[open]')) return '';
+    if (document.documentElement.matches('.board-maximized,.board-through') || document.querySelector('dialog[open]')) return '';
     return (e.clientY < 4 ? 'n' : e.clientY >= innerHeight-4 ? 's' : '') +
            (e.clientX < 4 ? 'w' : e.clientX >= innerWidth-4 ? 'e' : '');
   };
@@ -80,11 +91,9 @@ function installWindowMenu(url, token, supportsThrough) {
   },true);
   globalThis.updateWindowMenu = state => {
     const html=document.documentElement;
-    html.classList.toggle('board-ui-hidden',state.hide_ui);
     html.classList.toggle('board-glass',state.glass);
     html.classList.toggle('board-through',state.through);
     html.classList.toggle('board-maximized',state.maximized);
-    if (resume) resume.hidden=!state.through;
     max.title=state.maximized?'Restore':'Maximize'; max.setAttribute('aria-label',max.title);
     menuMax.title=menuMax.textContent=max.title; menuMax.setAttribute('aria-label',max.title);
     max.textContent=state.maximized?'❐':'□';

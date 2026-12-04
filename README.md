@@ -19,6 +19,12 @@ board or opening another job on the same server reuses that in-memory login.
 Signing out, switching artist or server, or ending the dashboard discards it.
 Django still checks each job and action; the artist picker is not a web login.
 
+On Linux/X11, **Toolbox → Open Job Board** opens a separate window.
+Use its top bar or right-click the canvas and choose **Mode** for **Always on top**, **Click-through**,
+or **Transparent background**. The same three actions appear when
+you right-click the ShotBox dock icon. Dock actions target the frontmost
+board pop-out. During click-through the top bar stays visible and clickable. Click **Click-through** again to resume editing the canvas. Click-through requires native X11 input-shape support.
+
 The main dashboard fetches artist profiles and sets a username for attribution;
 its per-client HTTP sessions are not authenticated Django browser sessions.
 There is no browser-to-desktop approval endpoint in the board login flow. The

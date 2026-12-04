@@ -2350,7 +2350,13 @@ class page_nukedash(QMainWindow):
         self._worker._time_reporting_binding = binding
 
     def _handle_nuke_open_request(self, shot_card: widgets.ShotCard, nk_path: str):
-        shot_data = shot_card.data or {}
+        self._open_shot_script(shot_card.data or {}, shot_card.filesIO, nk_path)
+
+    def open_board_nuke(self, shot_id, title, nk_path):
+        from filesIO import Folders
+        self._open_shot_script(dict(id=shot_id, title=title), Folders(), nk_path)
+
+    def _open_shot_script(self, shot_data, files_io, nk_path):
         shot_id = shot_data.get("id")
         shot_title = shot_data.get("title", "Unknown Shot")
         if shot_id is None or not nk_path or int(shot_id) in self._pending_nuke_opens:
@@ -2429,7 +2435,7 @@ class page_nukedash(QMainWindow):
         except Exception:
             time_context = None
         self._pending_nuke_opens[int(shot_id)] = {
-            "files_io": shot_card.filesIO, "shot_title": shot_title,
+            "files_io": files_io, "shot_title": shot_title,
             "time_shot": deepcopy(fresh_shot),
             "time_context": time_context, "time_jobs": time_jobs, "time_generation": time_generation,
         }

@@ -38,7 +38,7 @@ class BoardSessions:
                     if (info.resourceType() == QWebEngineUrlRequestInfo.ResourceType.ResourceTypeImage
                             and info.requestMethod() == b'GET' and public_image_url(target)
                             and origin(info.firstPartyUrl()) == key
-                            and re.search(r'/job/[0-9]+/board/(?:editor/)?$', info.firstPartyUrl().path())):
+                            and re.search(r'/job/[0-9]+/board/(?:personal/[0-9]+/)?(?:editor/)?$', info.firstPartyUrl().path())):
                         return
                     if target.scheme() in ('ws', 'wss'):
                         target.setScheme('https' if target.scheme() == 'wss' else 'http')

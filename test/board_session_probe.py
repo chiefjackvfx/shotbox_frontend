@@ -39,14 +39,14 @@ def main(base):
     def login(win):
         wait(lambda: js(win, "!!document.querySelector('#id_password')"), 'expected Django login')
         js(win, "id_username.value='fixture'; id_password.value='fixture-only'; id_password.form.requestSubmit()")
-        wait(lambda: js(win, "document.body.innerText.includes('View only')"), 'expected viewer board')
+        wait(lambda: js(win, "document.querySelector('#editor-config')?.dataset.edit === '1'"), 'expected editable Common board')
 
     try:
         w = opened()
         login(w)
         w.close()
         w = opened()
-        wait(lambda: js(w, "document.body.innerText.includes('View only')"), 'second popout prompted again')
+        wait(lambda: js(w, "document.querySelector('#editor-config')?.dataset.edit === '1'"), 'second popout prompted again')
         job['id'] = 32
         other = opened()
         wait(lambda: js(other, "document.body.innerText.includes('403') || document.body.innerText.includes('Forbidden')"), 'ungranted board must be denied')
