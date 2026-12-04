@@ -8,9 +8,13 @@ All notable frontend publish changes should be documented in this file.
 
 ### Changed
 
-- [2026-12-04 12:37:06 PM +00:00] Show board buttons directly on the pop-out top bar.
-
 ### Fixed
+
+## 6.4.4 - 2026-12-04
+
+### Changed
+
+- Show board buttons directly on the pop-out top bar.
 
 ## 6.4.3 - 2026-12-04
 
