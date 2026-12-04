@@ -275,11 +275,25 @@ class ToolboxPage(QWidget):
             return
         if selected is not None:
             url = selected
+        self._show_board_popout(url, job)
+
+    def _show_board_popout(self, url, job, replacing=None):
         key = url.toString()
         window = self.board_windows.get(key)
         if window is None:
             window = self._board_view(self.window(), url, job)
+            if replacing is not None:
+                window.setGeometry(replacing.normalGeometry() if replacing.isMaximized() else replacing.geometry())
+                window.setWindowState(replacing.windowState())
+                if window.shell and replacing.shell:
+                    window.shell.top = replacing.shell.top
+                    window.shell.glass = replacing.shell.glass
             self.board_windows[key] = window
+            def select(target):
+                if (self.board_windows.get(key) is window and window.view.url() == window._board
+                        and target != window._board and window._board_target(target)):
+                    self._show_board_popout(target, job, replacing=window)
+            window.select_requested.connect(select)
             window.closed.connect(lambda: self.board_windows.pop(key, None))
         if window.isMinimized():
             window.showNormal()
@@ -287,6 +301,8 @@ class ToolboxPage(QWidget):
             window.show()
         window.raise_()
         window.activateWindow()
+        if replacing is not None:
+            replacing.close()
 
     def close_boards(self):
         self._board_sessions.reset()

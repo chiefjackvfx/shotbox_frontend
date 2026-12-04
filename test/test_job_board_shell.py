@@ -26,7 +26,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-Type', 'text/html')
         self.end_headers()
-        self.wfile.write(b'<style>body{margin:0}header{position:fixed;inset:0 0 auto;height:32px;display:flex}</style>'
+        self.wfile.write(b'<nav id="canvas-selector"><a href="/job/7/board/">Common board</a>'
+                         b'<a href="/job/7/board/personal/9/">Artist board</a></nav>'
+                         b'<style>body{margin:0}header{position:fixed;inset:0 0 auto;height:32px;display:flex}</style>'
                          b'<header><b id="boardTitle">Job</b><button id="barVisibility" aria-pressed="false"></button><div id="windowControls"></div></header>'
                          b'<main id="board" tabindex="0"></main><div id="webDrop"></div>')
 
@@ -67,6 +69,47 @@ class WindowsClickThrough(unittest.TestCase):
 
 @unittest.skipUnless(QWebEngineView and os.getenv('QT_QPA_PLATFORM') == 'xcb', 'requires headed WebEngine')
 class JobShell(unittest.TestCase):
+    def test_popout_boards_menu_switches_between_common_and_personal(self):
+        from toolbox_page import ToolboxPage
+        app = type(self).app = QApplication.instance() or QApplication(['shell-test'])
+        server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        data = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.dict(os.environ, XDG_DATA_HOME=data))
+        common = f'http://127.0.0.1:{server.server_port}/job/7/board/'
+        personal = common + 'personal/9/'
+        box = ToolboxPage()
+        self.addCleanup(box.close_boards)
+        self.addCleanup(box.close)
+        box.bind_job_board(lambda: {'id': 7, 'title': 'Fixture'},
+                           lambda: f'http://127.0.0.1:{server.server_port}')
+        box._open_job_board()
+
+        def wait(predicate):
+            until = time.monotonic() + 5
+            while not predicate() and time.monotonic() < until:
+                QTest.qWait(20)
+            self.assertTrue(predicate())
+
+        for source, target in ((common, personal), (personal, common)):
+            wait(lambda: source in box.board_windows and box.board_windows[source].shell.active)
+            window = box.board_windows[source]
+            def click(selector):
+                coords = []
+                window.view.page().runJavaScript(
+                    f'(()=>{{const r=document.querySelector({selector!r}).getBoundingClientRect();'
+                    'return [r.x+r.width/2,r.y+r.height/2]})()', coords.append)
+                wait(lambda: coords)
+                QTest.mouseClick(window.view.focusProxy(), Qt.MouseButton.LeftButton,
+                                 pos=QPoint(*map(int, coords[0])))
+            click('.popout-board-picker summary')
+            click(f'#canvas-selector a[href="{QUrl(target).path()}"]')
+            wait(lambda: list(box.board_windows) == [target] and box.board_windows[target].shell.active)
+        box.close_boards()
+        app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
     def test_editor_replaces_host_frame_but_other_pages_do_not(self):
         app = type(self).app = QApplication.instance() or QApplication(['shell-test'])
         server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)

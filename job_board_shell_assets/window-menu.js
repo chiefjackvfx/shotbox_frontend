@@ -27,6 +27,29 @@ function installWindowMenu(url, token, supportsThrough) {
     .board-popup .window-option[aria-checked=true]::after {content:'✓'}
     #boardTitle {cursor:move}`;
   document.head.append(style);
+  const selector = document.getElementById('canvas-selector');
+  if (selector) {
+    const picker = document.createElement('details');
+    picker.className = 'popout-board-picker';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Boards';
+    picker.append(summary, selector);
+    header.insertBefore(picker, controls);
+    style.textContent += `
+      .popout-board-picker {position:relative;flex:none}
+      .popout-board-picker summary {cursor:pointer;padding:4px 8px}
+      html.native-board body:has(#canvas-selector) .popout-board-picker[open] #canvas-selector {
+        display:flex;flex-direction:column;align-items:stretch;position:absolute;
+        inset:100% 0 auto auto;width:max-content;max-width:80vw;
+        height:auto;max-height:60vh;overflow:auto;padding:6px}
+    `;
+    document.addEventListener('pointerdown', event => {
+      if (!picker.contains(event.target)) picker.open = false;
+    });
+    picker.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { picker.open = false; summary.focus(); }
+    });
+  }
   const send = (event,key) => {
     if (event.isTrusted && location.href === url) prompt(token,key);
   };

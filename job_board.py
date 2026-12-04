@@ -393,7 +393,7 @@ class BoardWindow(QWidget):
                 or target.userInfo()):
             request.reject()
             return
-        if self._selector is not None and self._board_target(target) and target != self._board:
+        if self._board_target(target) and target != self._board:
             request.reject()
             QTimer.singleShot(0, lambda: self.select_requested.emit(target) if not sip.isdeleted(self) else None)
             return
