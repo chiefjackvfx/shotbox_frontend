@@ -6,11 +6,15 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
-- [2026-12-04 12:33:42 PM +00:00] Switch between common and user boards from pop-outs.
-
 ### Changed
 
 ### Fixed
+
+## 6.4.3 - 2026-12-04
+
+### Added
+
+- Switch between common and user boards from pop-outs.
 
 ## 6.4.2 - 2026-12-04
 
