@@ -23,7 +23,11 @@ On Linux/X11, **Toolbox → Open Job Board** opens a separate window.
 Use its top bar or right-click the canvas and choose **Mode** for **Always on top**, **Click-through**,
 or **Transparent background**. The same three actions appear when
 you right-click the ShotBox dock icon. Dock actions target the frontmost
-board pop-out. During click-through the top bar stays visible and clickable. Click **Click-through** again to resume editing the canvas. Click-through requires native X11 input-shape support.
+board pop-out. During click-through the top bar stays visible and clickable. Click **Click-through** again to resume editing the canvas. Linux click-through requires native X11 input-shape support.
+
+On Windows, choose **Click-through** in the pop-out’s top bar. Clicks on the
+canvas go to the window beneath it. Click **Resume editing** at the top of the
+pop-out to use the board again.
 
 The main dashboard fetches artist profiles and sets a username for attribution;
 its per-client HTTP sessions are not authenticated Django browser sessions.

@@ -1,6 +1,6 @@
 """Real window regression; run on a private xcb display with WebEngine."""
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import tempfile
 import subprocess
 import os
@@ -32,6 +32,37 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+
+class WindowsClickThrough(unittest.TestCase):
+    def test_resume_strip_and_navigation_restore_board_input(self):
+        from job_board_shell import JobBoardShell
+        app = self.app = QApplication.instance() or QApplication(['board-input-test'])
+        window = QWidget()
+        self.addCleanup(window.close)
+        window.view = Mock()
+        page = window.view.page.return_value
+        url = QUrl('http://localhost/job/7/board/')
+        page.url.return_value = url
+        with patch.object(QApplication, 'platformName', return_value='windows'):
+            shell = JobBoardShell(window, url, QWidget(window))
+        window.show()
+        shell.install(True)
+        self.assertIn(f'"{shell.token}",true)', page.runJavaScript.call_args.args[0])
+        shell.command(shell.token, 'ready')
+        shell.command(shell.token, 'header:32')
+        flag = Qt.WindowType.WindowTransparentForInput
+        for restore in (shell.resume_button.click, shell.resume_button.close, shell.revoke):
+            shell.command(shell.token, 'through')
+            app.processEvents()
+            self.assertTrue(window.windowHandle().flags() & flag)
+            self.assertTrue(shell.resume_button.isWindow())
+            self.assertTrue(shell.resume_button.isVisible())
+            self.assertFalse(shell.resume_button.windowHandle().flags() & flag)
+            self.assertEqual(shell.resume_button.width(), window.width())
+            restore()
+            self.assertFalse(window.windowHandle().flags() & flag)
+            self.assertFalse(shell.resume_button.isVisible())
 
 
 @unittest.skipUnless(QWebEngineView and os.getenv('QT_QPA_PLATFORM') == 'xcb', 'requires headed WebEngine')
