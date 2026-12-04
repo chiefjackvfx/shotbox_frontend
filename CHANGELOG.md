@@ -10,7 +10,11 @@ All notable frontend publish changes should be documented in this file.
 
 ### Fixed
 
-- [2026-12-04 12:23:46 PM +00:00] Fix Windows Boards pop-out crash loading the menu script.
+## 6.4.1 - 2026-12-04
+
+### Fixed
+
+- Fix Windows Boards pop-out crash loading the menu script.
 
 ## 6.4.0 - 2026-12-04
 
