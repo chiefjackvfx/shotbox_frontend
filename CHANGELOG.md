@@ -6,11 +6,15 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
-- [2026-12-04 12:28:29 PM +00:00] Enable Windows Boards click-through with a clickable resume button.
-
 ### Changed
 
 ### Fixed
+
+## 6.4.2 - 2026-12-04
+
+### Added
+
+- Enable Windows Boards click-through with a clickable resume button.
 
 ## 6.4.1 - 2026-12-04
 
