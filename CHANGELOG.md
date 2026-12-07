@@ -6,13 +6,19 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
-- [2026-12-07 03:15:49 PM +00:00] Open Nuke Dash file actions from board shot cards.
-
 ### Changed
 
 ### Fixed
 
-- [2026-12-07 03:43:33 PM +00:00] Open board folders through unmapped Windows project shares.
+## 6.4.5 - 2026-12-07
+
+### Added
+
+- Open Nuke Dash file actions from board shot cards.
+
+### Fixed
+
+- Open board folders through unmapped Windows project shares.
 
 ## 6.4.4 - 2026-12-04
 
