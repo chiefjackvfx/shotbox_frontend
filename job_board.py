@@ -10,7 +10,7 @@ from urllib.parse import unquote
 from uuid import uuid4
 
 from board_session import BoardSessions, origin as _origin, public_image_url
-from path_mapping import PROJECTS_DRIVE_ROOT, convert_path
+from path_mapping import PROJECTS_DRIVE_ROOT, PROJECTS_UNC_ROOT, convert_path
 
 from PyQt6 import sip
 from PyQt6.QtCore import QFile, QLibraryInfo, QIODevice, QObject, QEvent, QTimer, Qt, QUrl, pyqtSignal, pyqtSlot
@@ -45,6 +45,16 @@ def reveal_relative(url):
     except UnicodeError:
         return None
     return value if _relative(value) else None
+
+
+def board_projects_root():
+    configured = os.environ.get('SHOTBOX_BOARD_PROJECT_ROOT')
+    if configured:
+        return Path(convert_path(configured))
+    root = Path(convert_path(PROJECTS_DRIVE_ROOT))
+    if platform.system() == 'Windows' and not root.is_dir():
+        return Path(PROJECTS_UNC_ROOT)
+    return root
 
 
 def bound_file(projects, binding, relative, *, directory=False):
@@ -121,11 +131,10 @@ class _RevealBridge(QObject):
         self.catalog_changed.emit(rows)
 
     folder_requested = pyqtSignal(str, str)
-    shot_requested = pyqtSignal(str, str, str, int, str)
 
-    @pyqtSlot(str, str, str, int, str)
+    @pyqtSlot(str, str, str, int, str, result=bool)
     def shot(self, action, binding, relative, shot_id, title):
-        self.shot_requested.emit(action, binding, relative, shot_id, title)
+        return bool(self.open_shot(action, binding, relative, shot_id, title))
 
     @pyqtSlot(str, str)
     def folder(self, binding, relative):
@@ -143,7 +152,7 @@ def _install_reveal(page, url, callback, shell, open_folder, open_shot, catalog,
     bridge = _RevealBridge(channel)
     bridge.requested.connect(callback)
     bridge.folder_requested.connect(open_folder)
-    bridge.shot_requested.connect(open_shot)
+    bridge.open_shot = open_shot
     bridge.catalog_changed.connect(catalog)
     bridge.board_selected.connect(select)
     channel.registerObject('board', bridge)
@@ -173,20 +182,51 @@ def _install_reveal(page, url, callback, shell, open_folder, open_shot, catalog,
             new MutationObserver(sync).observe(nav, {{childList:true}});
             sync();
           }}
-          document.documentElement.setAttribute('data-shotbox-shot-actions','');
+          document.documentElement.setAttribute('data-shotbox-shot-actions','shot-cards');
+          document.addEventListener('contextmenu', async e => {{
+            const button = e.target.closest?.('button[data-shot-placement]');
+            if (!button || !e.isTrusted || location.href !== {href}) return;
+            const {{shotPlacement, shotAction}} = button.dataset;
+            if (!/^[a-f0-9]{{32}}$/.test(shotPlacement) || !['assets','precomp'].includes(shotAction)) return;
+            e.preventDefault(); e.stopImmediatePropagation();
+            const action = shotAction + '_menu';
+            try {{
+              const response = await fetch({href} + 'editor-api/api/shot-cards/' + shotPlacement + '/files',
+                {{credentials:'same-origin', redirect:'error', cache:'no-store', signal:AbortSignal.timeout(5000)}});
+              if (!response.ok) return;
+              const data = await response.json();
+              if (data.actions[action] && location.href === {href}) channel.objects.board.shot(action,
+                data.job_root_relative, data.actions[action], data.shot_id, data.shot_name);
+            }} catch {{ /* The user can retry when the board reconnects. */ }}
+          }}, true);
           document.addEventListener('click', async e => {{
-            const shotAction = e.target.closest?.('button[data-shot-action][data-placement]');
+            const shotAction = e.target.closest?.('button[data-shot-action][data-placement],button[data-shot-action][data-shot-placement]');
             if (shotAction) {{
               e.preventDefault();
-              const {{placement, shotAction: action}} = shotAction.dataset;
-              if (!e.isTrusted || e.button !== 0 || location.href !== {href} || !/^[0-9]+$/.test(placement)) return;
+              const {{placement, shotPlacement, shotAction: action}} = shotAction.dataset;
+              if (!e.isTrusted || e.button !== 0 || location.href !== {href}) return;
+              const target = shotPlacement && /^[a-f0-9]{{32}}$/.test(shotPlacement)
+                ? 'editor-api/api/shot-cards/' + shotPlacement + '/files'
+                : /^[0-9]+$/.test(placement || '') ? 'media/placements/' + placement + '/shot-actions/' : null;
+              if (!target) return;
               try {{
-                const response = await fetch({href} + 'media/placements/' + placement + '/shot-actions/',
+                const response = await fetch({href} + target,
                   {{credentials:'same-origin', redirect:'error', cache:'no-store', signal:AbortSignal.timeout(5000)}});
                 if (!response.ok) throw Error();
                 const data = await response.json();
-                if (location.href === {href}) channel.objects.board.shot(action, data.job_root_relative,
-                  data.actions[action] || '', data.shot_id || 0, data.shot_name);
+                if (location.href !== {href}) return;
+                const path = data.actions[action] || '';
+                const pushed = await channel.objects.board.shot(action, data.job_root_relative || '',
+                  path, data.shot_id || 0, data.shot_name);
+                if (pushed && shotPlacement && location.href === {href}) {{
+                  const saved = await fetch({href} + target.replace(/files$/, 'controls'), {{
+                    method:'POST', credentials:'same-origin', redirect:'error',
+                    headers:{{'Content-Type':'application/json','X-CSRFToken':document.querySelector('[name=csrfmiddlewaretoken]').value}},
+                    body:JSON.stringify({{action:'shot',fields:{{last_conform:path.split('/').pop()}}}})
+                  }});
+                  if (!saved.ok) window.alert('Resolve received the render. ShotBox could not save Last conform.');
+                  else document.dispatchEvent(new Event('shotbox-shot-updated'));
+                }}
               }} catch {{if (location.href === {href}) channel.objects.board.shot(action,'','',0,'');}}
               return;
             }}
@@ -273,6 +313,7 @@ class BoardWindow(QWidget):
         self.view = None
         self._epoch = 0
         self.open_shot_nuke = None
+        self._menu_shot_cards = {}
         view_class = board_view_class()
         if view_class is None:
             self.status.setText('Embedded browser unavailable. Open in browser to use your browser session.')
@@ -306,7 +347,7 @@ class BoardWindow(QWidget):
         view.settings().setUnknownUrlSchemePolicy(
             QWebEngineSettings.UnknownUrlSchemePolicy.DisallowUnknownUrlSchemes)
         view.page().newWindowRequested.connect(self._open_image_source)
-        self._projects = Path(convert_path(os.environ.get('SHOTBOX_BOARD_PROJECT_ROOT', PROJECTS_DRIVE_ROOT)))
+        self._projects = board_projects_root()
         QApplication.instance().installEventFilter(self)
         view.urlChanged.connect(self._invalidate)
         layout.addWidget(view, 1)
@@ -466,10 +507,14 @@ class BoardWindow(QWidget):
     def _open_shot_action(self, action, binding, relative, shot_id, title):
         if self.view.url() != self._board:
             return
-        folders = {'shot', 'matchmove', 'precomp', 'assets'}
-        if action not in folders | {'nuke', 'project'}:
+        folders = {'shot', 'matchmove', 'precomp', 'assets', 'assets_menu', 'precomp_menu'}
+        if action.startswith("project:"):
+            action = "project"
+        elif action.startswith("cg:"):
+            action = "cg"
+        if action not in folders | {'nuke', 'project', 'cg', 'render', 'render_sequence'}:
             return
-        target = bound_file(self._projects, binding, relative, directory=action in folders)
+        target = bound_file(self._projects, binding, relative, directory=action in folders or action == "render_sequence")
         if target is None:
             return self._drop_notice('This shot file or folder is unavailable on the job mount.')
         try:
@@ -482,6 +527,34 @@ class BoardWindow(QWidget):
             elif action == 'project' and target.suffix.lower() == '.3de':
                 from matchmove_helpers import open_3de_project
                 open_3de_project(str(target))
+            elif action in ('assets_menu', 'precomp_menu'):
+                from PyQt6.QtGui import QCursor
+                from PyQt6.QtWidgets import QMenu
+                from widgets import ShotCard
+                # The Assets menu can launch a nonmodal CG dialog parented to the card.
+                key = (shot_id, str(target))
+                if key not in self._menu_shot_cards:
+                    self._menu_shot_cards[key] = ShotCard(dict(id=shot_id, title=title, base_path=str(target)), parent=self)
+                    self._menu_shot_cards[key].hide()
+                card = self._menu_shot_cards[key]
+                menu = QMenu(card)
+                try:
+                    if action == 'assets_menu':
+                        card._populate_assets_menu(menu)
+                    else:
+                        card._populate_precomp_menu(menu)
+                    menu.exec(QCursor.pos())
+                finally:
+                    menu.deleteLater()
+            elif action == 'cg' and target.suffix.lower() in ('.hip', '.blend'):
+                from cg_asset_actions import configured_scene
+                from cg_asset_helpers import open_scene
+                open_scene(target, configured_scene(target))
+            elif action == 'render_sequence' or (action == 'render' and target.suffix.lower() == '.mov'):
+                from filesIO import Folders
+                if Folders().push2dvr(str(target), shot_name=title):
+                    return True
+                self._drop_notice('Resolve could not import this render.')
             elif action in folders and not QDesktopServices.openUrl(QUrl.fromLocalFile(str(target))):
                 self._drop_notice('Could not open the shot folder.')
         except (OSError, ValueError, RuntimeError) as exc:

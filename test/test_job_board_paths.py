@@ -1,11 +1,21 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from PyQt6.QtCore import QUrl
 import job_board
 
 
 class BoundFiles(unittest.TestCase):
+    def test_windows_board_uses_share_when_drive_is_unmapped(self):
+        with patch.dict(job_board.os.environ, clear=True), patch.object(job_board.platform, "system", return_value="Windows"):
+            with patch.object(Path, "is_dir", return_value=False):
+                self.assertEqual(job_board.board_projects_root(), Path(job_board.PROJECTS_UNC_ROOT))
+            with patch.object(Path, "is_dir", return_value=True):
+                self.assertEqual(job_board.board_projects_root(), Path(job_board.PROJECTS_DRIVE_ROOT))
+            with patch.dict(job_board.os.environ, SHOTBOX_BOARD_PROJECT_ROOT="Y:/studio"):
+                self.assertEqual(job_board.board_projects_root(), Path("Y:/studio"))
+
     def test_only_actual_files_under_bound_direct_child(self):
         with tempfile.TemporaryDirectory() as tmp:
             projects = Path(tmp)
