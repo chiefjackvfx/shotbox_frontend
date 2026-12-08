@@ -6,33 +6,29 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
-- [2026-12-08 05:44:39 PM +00:00] Add Paul Willis mode for focused Nuke Dash conforming.
+### Changed
 
-- [2026-12-08 02:42:13 PM +00:00] Identify each desktop launch across its API requests.
+### Fixed
 
-- [2026-12-08 02:37:16 PM +00:00] Identify desktop API and embedded board traffic in monitor.
+## 6.5.0 - 2026-12-08
+
+### Added
+
+- Add Paul Willis mode for focused Nuke Dash conforming.
+- Identify each desktop launch across its API requests.
+- Identify desktop API and embedded board traffic in monitor.
 
 ### Changed
 
-- [2026-12-08 05:59:11 PM +00:00] Separate conform filenames, frame details, and shot notes.
-
-- [2026-12-08 05:57:30 PM +00:00] Match Paul Willis card heights across all visible rows.
-
-- [2026-12-08 05:55:07 PM +00:00] Match conform thumbnail sizes to the standard shot cards.
-
-- [2026-12-08 05:54:34 PM +00:00] Show conform render filenames, extensions, and actual frame counts.
-
-- [2026-12-08 05:53:01 PM +00:00] Colour conform checklist actions and respect dashboard UI scale.
-
-- [2026-12-08 05:50:22 PM +00:00] Fit more Paul Willis cards per row using compact previews.
-
-- [2026-12-08 05:47:46 PM +00:00] Place Paul Willis previews beside shot details and actions.
-
-- [2026-12-08 05:46:04 PM +00:00] Allow reconforming up-to-date renders in Paul Willis mode.
-
-- [2026-12-08 05:45:37 PM +00:00] Remove note text from Nuke Dash hover tooltips.
-
-### Fixed
+- Separate conform filenames, frame details, and shot notes.
+- Match Paul Willis card heights across all visible rows.
+- Match conform thumbnail sizes to the standard shot cards.
+- Show conform render filenames, extensions, and actual frame counts.
+- Colour conform checklist actions and respect dashboard UI scale.
+- Fit more Paul Willis cards per row using compact previews.
+- Place Paul Willis previews beside shot details and actions.
+- Allow reconforming up-to-date renders in Paul Willis mode.
+- Remove note text from Nuke Dash hover tooltips.
 
 ## 6.4.5 - 2026-12-07
 
