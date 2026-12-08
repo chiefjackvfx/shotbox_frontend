@@ -130,6 +130,7 @@ DEFAULT_SETTINGS = {
     "shots_layout_mode": "list",  # list/grid/v02_grid
     "compact_view_enabled": False,
     "nukedash_show_tasks": True,
+    "nukedash_paul_willis_mode": False,
     "nukedash_task_style": "checklist",  # card/checklist
     "preview_thumbnail_size": "Medium",  # NoThumb/Tiny/Small/Medium/Large
     "card_spacing": 8,  # px between shot cards

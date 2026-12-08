@@ -1,5 +1,6 @@
 from pathlib import Path
 from dataclasses import dataclass
+from functools import lru_cache
 import re
 import platform  # System and platform identification
 import os
@@ -67,6 +68,21 @@ class ShotFileStateSnapshot:
     preview_path: str | None = None
     preview_name: str | None = None
     preview_version: int | None = None
+    render_frame_count: int | None = None
+
+
+@lru_cache(maxsize=512)
+def _mov_frame_count(path, mtime_ns, size):
+    """Read the video track index once per file revision, without decoding frames."""
+    try:
+        import av
+        with av.open(str(path)) as movie:
+            for stream in movie.streams.video:
+                if stream.frames:
+                    return int(stream.frames)
+    except (ImportError, OSError, ValueError):
+        pass
+    return None
 
 
 class Folders:
@@ -115,9 +131,18 @@ class Folders:
         if mov_info and exr_info:
             mov_version = mov_info.get("version", -1)
             exr_version = exr_info.get("version", -1)
-            return exr_info if exr_version >= mov_version else mov_info
+            if exr_version >= mov_version:
+                return exr_info
 
-        return mov_info or exr_info
+        if mov_info:
+            path = Path(mov_info["render_path"])
+            try:
+                stat = path.stat()
+                mov_info["frame_count"] = _mov_frame_count(path, stat.st_mtime_ns, stat.st_size)
+            except OSError:
+                mov_info["frame_count"] = None
+            return mov_info
+        return exr_info
 
     def _latest_mov_render(self, renders_dir: Path):
         files = list(renders_dir.glob("*.mov"))
@@ -179,13 +204,6 @@ class Folders:
         version_token = rf"_v0*{version}"
         pattern = re.compile(version_token + r"[._-]?(\d+)\.exr$", re.IGNORECASE)
         fallback_pattern = re.compile(r"(\d+)\.exr$", re.IGNORECASE)
-        first_frame_file = None
-        first_frame_number = None
-        last_frame_number = None
-        first_frame_str = None
-        latest_mtime = None
-        frame_digits = None
-
         files = list(folder.glob("*.exr"))
         matches = []
 
@@ -203,47 +221,27 @@ class Folders:
         if not matches:
             return None
 
-        for file, frame_str in matches:
-            try:
-                frame_num = int(frame_str)
-            except ValueError:
+        first_frame_file, first_number = min(matches, key=lambda item: (int(item[1]), item[0].name))
+        prefix = first_frame_file.stem[:-len(first_number)]
+        padding = len(first_number)
+        sequence_name = f"{prefix}{'#' * padding}{first_frame_file.suffix}"
+        frame_numbers = set()
+        latest_mtime = None
+        for file, number in matches:
+            frame = int(number)
+            if file.stem != f"{prefix}{frame:0{padding}d}":
                 continue
-
-            if first_frame_number is None or frame_num < first_frame_number:
-                first_frame_number = frame_num
-                first_frame_file = file
-                first_frame_str = frame_str
-            if last_frame_number is None or frame_num > last_frame_number:
-                last_frame_number = frame_num
-
-            if frame_digits is None or len(frame_str) > frame_digits:
-                frame_digits = len(frame_str)
-
+            frame_numbers.add(frame)
             try:
                 mtime = file.stat().st_mtime
-            except Exception:
-                mtime = None
-
-            if mtime is not None and (latest_mtime is None or mtime > latest_mtime):
+            except OSError:
+                continue
+            if latest_mtime is None or mtime > latest_mtime:
                 latest_mtime = mtime
 
-        digits = frame_digits or 4
-        if first_frame_str:
-            sequence_name = re.sub(
-                rf"{re.escape(first_frame_str)}(?=\.exr$)",
-                "#" * len(first_frame_str),
-                first_frame_file.name,
-                flags=re.IGNORECASE,
-            )
-        else:
-            sequence_name = f"{folder.name}_{'#' * digits}.exr"
         relpath = first_frame_file.relative_to(renders_dir).as_posix()
-
-        frame_range = None
-        if first_frame_number is not None and last_frame_number is not None:
-            frame_range = f"{first_frame_number}-{last_frame_number}"
-
-        display_name = f"{sequence_name} {frame_range}" if frame_range else sequence_name
+        frame_range = f"{int(first_number)}-{max(frame_numbers)}"
+        display_name = f"{sequence_name} {frame_range}"
 
         return {
             "display_name": display_name,
@@ -255,6 +253,7 @@ class Folders:
             "type": "exr",
             "version": version,
             "frame_range": frame_range,
+            "frame_count": len(frame_numbers),
         }
 
     def latest_preview(self, folder):
@@ -352,6 +351,7 @@ class Folders:
             render_dir=render_info.get("render_dir") if render_info else None,
             render_type=render_info.get("type") if render_info else None,
             render_version=render_info.get("version") if render_info else None,
+            render_frame_count=render_info.get("frame_count") if render_info else None,
             render_mtime=render_info.get("mtime") if render_info else None,
             preview_path=str(preview_path) if preview_path else None,
             preview_name=preview_name,

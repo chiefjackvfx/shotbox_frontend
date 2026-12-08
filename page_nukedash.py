@@ -430,6 +430,8 @@ class page_nukedash(QMainWindow):
         self.comboBox_jobs.setMinimumWidth(200)
         self.comboBox_jobs.setMaximumWidth(400)
         self.comboBox_jobs.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        self.checkBox_paul_willis_mode = QtWidgets.QCheckBox("Paul Willis mode", self.search_bar)
+        self.checkBox_paul_willis_mode.setToolTip("Show shot previews, conform history and render controls")
         self._setup_toolbar_layouts()
 
         self._load_timing_context = None
@@ -609,6 +611,10 @@ class page_nukedash(QMainWindow):
         self._tasks_visible = bool(self._settings_manager.get("nukedash_show_tasks", True))
         self.checkBox_show_tasks.setChecked(self._tasks_visible)
         self.checkBox_show_tasks.toggled.connect(self._on_tasks_visibility_changed)
+        self._paul_willis_mode = bool(self._settings_manager.get("nukedash_paul_willis_mode", False))
+        self.checkBox_paul_willis_mode.setChecked(self._paul_willis_mode)
+        self.checkBox_show_tasks.setEnabled(not self._paul_willis_mode)
+        self.checkBox_paul_willis_mode.toggled.connect(self._on_paul_willis_mode_changed)
         self._compact_view_enabled = False
         self._compact_auto_grid_breakpoint = 1200
         if hasattr(self, "checkBox_compact_view") and self.checkBox_compact_view:
@@ -679,9 +685,10 @@ class page_nukedash(QMainWindow):
         for combo in (self.comboBox_sort, self.comboBox_sort_artist,
                       self.comboBox_sort_status):
             combo.setMinimumWidth(128)
+        self.comboBox_sort.setMinimumWidth(108)
         self.comboBox_sort_artist.setMaximumWidth(240)
-        self.comboBox_sort_status.setMinimumWidth(180)
-        self.Search_bar.setMinimumWidth(220)
+        self.comboBox_sort_status.setMinimumWidth(168)
+        self.Search_bar.setMinimumWidth(164)
         self.Search_bar.setMaximumWidth(260)
 
         def wrap(bar, groups):
@@ -726,10 +733,10 @@ class page_nukedash(QMainWindow):
         contents = QWidget()
         row = QtWidgets.QHBoxLayout(contents)
         row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(8)
+        row.setSpacing(6)
         left = (self.label_mode_state, self.checkBox_enable_filters,
                 self.checkBox_show_to_conform, self.checkBox_hidden_shot,
-                self.checkBox_hidden_tasks, self.checkBox_show_tasks)
+                self.checkBox_hidden_tasks, self.checkBox_show_tasks, self.checkBox_paul_willis_mode)
         right = (self.label_sort, self.comboBox_sort, self.label,
                  self.comboBox_sort_artist, self.label_2,
                  self.comboBox_sort_status, self.Search_bar, self.Label_results)
@@ -816,7 +823,8 @@ class page_nukedash(QMainWindow):
         """Open the render belonging to the hovered Conform/Push2DVR button."""
         for card in self._iter_timeline_shot_cards(visible_only=True):
             button = getattr(card, "btn_latest_render", None)
-            if button is None or not button.underMouse():
+            hover_button = card._conform_button if getattr(card, "_paul_willis_mode", False) else button
+            if hover_button is None or not hover_button.underMouse():
                 continue
 
             render_path = button.property("file_path")
@@ -942,7 +950,7 @@ class page_nukedash(QMainWindow):
 
             preview_before = str((shot_card.data or {}).get("preview_video") or "").strip()
             render_button = getattr(shot_card, "btn_latest_render", None)
-            render_before = render_button.property("render_display") if render_button else None
+            render_before = (render_button.property("render_display"), render_button.property("file_path")) if render_button else None
             from render_detection import report_loaded_shot
             shot_id = getattr(shot_card, "_shot_id", None)
             if shot_id is not None:
@@ -958,7 +966,7 @@ class page_nukedash(QMainWindow):
             preview_relative = None
             if hasattr(shot_card, "apply_file_state_snapshot"):
                 preview_relative = shot_card.apply_file_state_snapshot(snapshot)
-            if conform and render_button and render_before != render_button.property("render_display"):
+            if conform and render_button and render_before != (render_button.property("render_display"), render_button.property("file_path")):
                 conform_changed = True
             if not preview_relative or preview_relative == preview_before:
                 continue
@@ -3151,6 +3159,8 @@ class page_nukedash(QMainWindow):
         return len(visible_task_ids)
 
     def _shot_needs_conform(self, shot_card: QWidget, shot_data: dict) -> bool:
+        if getattr(shot_card, "_paul_willis_mode", False):
+            return shot_card._conform_button.property("conform_state") == "ready"
         latest_render = None
         if hasattr(shot_card, "btn_latest_render") and shot_card.btn_latest_render:
             latest_render = (
@@ -3280,6 +3290,8 @@ class page_nukedash(QMainWindow):
         return self.width()
 
     def _effective_shots_layout_mode(self, available_width: int | None = None) -> str:
+        if getattr(self, "_paul_willis_mode", False):
+            return "v02_grid"
         width = self._available_shots_width() if available_width is None else available_width
         return resolve_effective_shots_layout_mode(
             self._shots_layout_mode,
@@ -3358,6 +3370,18 @@ class page_nukedash(QMainWindow):
                 })
 
         return preview_tasks
+
+    def _on_paul_willis_mode_changed(self, checked: bool) -> None:
+        self._paul_willis_mode = checked
+        self._settings_manager.set("nukedash_paul_willis_mode", checked)
+        self.checkBox_show_tasks.setEnabled(not checked)
+        for index in range(self.timelines_tabs.count()):
+            timeline = self.timelines_tabs.widget(index)
+            timeline._paul_willis_mode = checked
+            for card in self._iter_timeline_shot_cards(timeline):
+                card.set_paul_willis_mode(checked)
+        self._apply_compact_view_state()
+        self._apply_filters(force=True)
 
     def _on_tasks_visibility_changed(self, checked: bool) -> None:
         self._tasks_visible = bool(checked)
@@ -4275,6 +4299,7 @@ class page_nukedash(QMainWindow):
                         w._last_timeline = data
                         w._layout_mode = effective_layout_mode
                         w._compact_mode = self._compact_view_enabled
+                        w._paul_willis_mode = getattr(self, "_paul_willis_mode", False)
                         w._tasks_visible = getattr(self, "_tasks_visible", True)
                         w._task_style = self._task_style
                         w._nuke_open_handler = self._handle_nuke_open_request
@@ -4600,6 +4625,7 @@ class page_nukedash(QMainWindow):
                     card_spacing=self._card_spacing,
                     compact_mode=self._compact_view_enabled,
                     tasks_visible=getattr(self, "_tasks_visible", True),
+                    paul_willis_mode=getattr(self, "_paul_willis_mode", False),
                     task_style=self._task_style,
                     nuke_open_handler=self._handle_nuke_open_request,
                     api=self._shot_card_api,

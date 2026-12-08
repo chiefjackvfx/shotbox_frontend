@@ -195,6 +195,11 @@ def set_shot_presentation(card, enabled):
 
 def preferred_shot_width(card):
     """Choose readable columns from font and preview sizes, not filenames."""
+    if getattr(card, "_paul_willis_mode", False):
+        preview = card._current_thumb_target_width() if card._thumbnails_enabled else 0
+        details = max(card._conform_latest.fontMetrics().horizontalAdvance("0") * 30,
+                      card._open_renders_button.sizeHint().width() + card._conform_button.sizeHint().width() + 6)
+        return preview + details + 40
     text_width = card.label_notes.fontMetrics().horizontalAdvance("0123456789") * 9 + 36
     preview_width = (
         card._base_thumb_target_width

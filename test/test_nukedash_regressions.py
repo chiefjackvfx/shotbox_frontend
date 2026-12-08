@@ -355,6 +355,169 @@ class NukeDashRegressionTests(unittest.TestCase):
             self.assertEqual(combo.currentData(), 2)
             self.assertEqual(combo.currentText(), 'Second Production')
 
+    def test_paul_willis_mode_uses_live_render_and_restores_artist_card(self):
+        self.settings.set("nukedash_paul_willis_mode", True)
+        page = self.page(jobs_data())
+        card = self.shot(page)
+        self.assertTrue(page.checkBox_paul_willis_mode.isChecked())
+        self.assertTrue(card.content_container.isHidden())
+        self.assertFalse(card._conform_button.isEnabled())
+        preview = card._thumbnail_display_widget()
+        self.assertEqual(preview.parentWidget(), card._conform_panel)
+        card.update_from_data({**card.data, "notes": "Check roof edge\nConfirm bird pass"})
+        card.set_thumbnails_enabled(True)
+        preview.setFixedSize(240, 180)
+        page.resize(1600, 800)
+        self.app.processEvents()
+        self.assertLess(preview.geometry().right(), card._conform_title.x())
+        self.assertGreater(card._conform_note_section.y(), card._conform_button.geometry().bottom())
+        self.assertGreater(card._conform_note_section.width(), card._conform_latest.width())
+        self.assertLess(card._conform_button.geometry().right(), card._conform_panel.width())
+        card._set_render_file_state(render_path="/show/SH010_v002.mov",
+                                    render_display="SH010_v002.mov", render_version=2)
+        self.assertEqual(card._conform_button.text(), "Conform v002")
+        self.assertEqual(card._conform_button.property("conform_state"), "ready")
+        with mock.patch.object(card, "_open_shot_location") as open_folder:
+            card._open_renders_button.click()
+            open_folder.assert_called_once_with(Path(card._normalized_shot_dir()) / "renders" / "comp")
+        with mock.patch.object(filesIO, "job_path_available", return_value=True), \
+                mock.patch.object(card.filesIO, "push2dvr", return_value=True) as push:
+            card._conform_button.click()
+            push.assert_called_once_with("/show/SH010_v002.mov", shot_name="SH010")
+            self.assertEqual(card._conform_button.text(), "✓ Up to date v002")
+            self.assertEqual(card._conform_button.property("conform_state"), "done")
+            self.assertTrue(card._conform_button.isEnabled())
+            push.reset_mock()
+            card._conform_button.click()
+            push.assert_called_once_with("/show/SH010_v002.mov", shot_name="SH010")
+        self.assertIn("SH010_v002.mov", card._conform_history.text())
+        page.checkBox_paul_willis_mode.click()
+        self.assertFalse(self.settings.get("nukedash_paul_willis_mode"))
+        self.assertFalse(card.content_container.isHidden())
+        self.assertTrue(card._conform_panel.isHidden())
+        self.assertEqual(card.horizontalLayout_2.indexOf(preview), 0)
+        self.assertTrue(page.checkBox_show_tasks.isChecked())
+
+    def test_conform_card_shows_render_filename_and_actual_frame_count(self):
+        import av
+
+        self.settings.set("nukedash_paul_willis_mode", True)
+        with tempfile.TemporaryDirectory() as tmp:
+            comp = Path(tmp, "renders", "comp")
+            seq = comp / "SH010_v001"
+            seq.mkdir(parents=True)
+            for frame in (1001, 1003):
+                (seq / f"SH010_v001_{frame}.exr").touch()
+            page = self.page(jobs_data(tmp))
+            card = self.shot(page)
+            card.apply_file_state_snapshot(page.filesIO.scan_shot_file_state(tmp))
+            self.assertEqual("SH010_v001_####.exr", card._conform_latest.text())
+            self.assertEqual("2 frames   ·   Range 1001-1003", card._conform_frames.text())
+            movie = comp / "SH010_v002.mov"
+            with av.open(str(movie), "w") as output:
+                stream = output.add_stream("mpeg4", rate=24)
+                stream.width, stream.height = 16, 16
+                for _ in range(5):
+                    output.mux(stream.encode(av.VideoFrame(16, 16, "yuv420p")))
+                output.mux(stream.encode())
+            card.apply_file_state_snapshot(page.filesIO.scan_shot_file_state(tmp))
+            self.assertEqual("SH010_v002.mov", card._conform_latest.text())
+            self.assertEqual("5 frames", card._conform_frames.text())
+            (comp / "SH010_v003.mov").touch()
+            card.apply_file_state_snapshot(page.filesIO.scan_shot_file_state(tmp))
+            self.assertEqual("SH010_v003.mov", card._conform_latest.text())
+            self.assertEqual("Frame count unavailable", card._conform_frames.text())
+
+    def test_conform_checklist_removes_successful_shot_and_shows_new_version(self):
+        self.settings.set("nukedash_paul_willis_mode", True)
+        page = self.page(jobs_data())
+        card = self.shot(page)
+        self.assertEqual(card._conform_button.property("conform_state"), "unavailable")
+        with mock.patch.object(page, "_poll_visible_shot_card_file_state_batch"), \
+                mock.patch.object(filesIO, "job_path_available", return_value=True), \
+                mock.patch.object(card.filesIO, "push2dvr", side_effect=[False, True]):
+            page.checkBox_enable_filters.setChecked(True)
+            page.checkBox_show_to_conform.setChecked(True)
+            self.assertTrue(card.isHidden())
+            card._set_render_file_state(render_path="SH010_v002.mov", render_version=2)
+            page._apply_filters(force=True)
+            self.assertFalse(card.isHidden())
+            card._conform_button.click()
+            self.assertFalse(card.isHidden())
+            card._conform_button.click()
+            self.assertTrue(card.isHidden())
+            card._set_render_file_state(render_path="SH010_v003.mov", render_version=3)
+            page._apply_filters(force=True)
+            self.assertFalse(card.isHidden())
+            self.assertEqual(card._conform_button.property("conform_state"), "ready")
+
+    def test_conform_grid_uses_tallest_visible_card_across_rows(self):
+        jobs = jobs_data()
+        timeline = jobs[0]["timelines"][0]
+        shot = timeline["shots"][0]
+        timeline["shots"] = [dict(shot, id=i, title=f"SH{i:03}", tasks=[],
+                                  notes="Check the roof edge.\n" * 16 if i == 5 else "")
+                             for i in range(1, 6)]
+        page = self.page(jobs)
+        page.resize(1200, 800)
+        page.checkBox_paul_willis_mode.setChecked(True)
+        self.app.processEvents()
+        cards = page._iter_timeline_shot_cards()
+        self.assertGreater(len({card.y() for card in cards}), 1)
+        self.assertEqual(len({card.height() for card in cards}), 1)
+        tall_height = cards[0].height()
+        note = cards[-1]._conform_shot_note
+        self.assertGreaterEqual(note.height(), note.heightForWidth(note.width()))
+        page.Search_bar.setText("SH001")
+        page._apply_filters(force=True)
+        self.app.processEvents()
+        self.assertLess(cards[0].height(), tall_height)
+
+    def test_conform_grid_fits_four_shots_and_keeps_a_single_card_compact(self):
+        self.apply_theme()
+        jobs = jobs_data()
+        timeline = jobs[0]["timelines"][0]
+        shot = timeline["shots"][0]
+        timeline["shots"] = [dict(shot, id=i, title=f"umbrella{i:03}", tasks=[],
+                                  notes="Camera: ARRI ALEXA Mini LF\nLens: Zeiss SUPREME 35")
+                             for i in (10, 20, 30, 40)]
+        page = self.page(jobs)
+        page.resize(2190, 930)
+        page.checkBox_paul_willis_mode.setChecked(True)
+        cards = page._iter_timeline_shot_cards()
+        for card in cards:
+            card._thumb_orig = QPixmap(240, 180)
+            card._apply_thumb_scale()
+        self.app.processEvents()
+        self.assertEqual(len({c.y() for c in cards}), 1)
+        self.assertEqual(len({c.x() for c in cards}), 4)
+        for card in cards:
+            self.assertLessEqual(card.width(), 560)
+            self.assertEqual(card.label_thumbnail.width(), 240)
+            self.assertTrue(card.isVisible())
+        widths = []
+        fonts = []
+        for scale in ("Tiny", "Small", "Medium", "Large"):
+            page.comboBox_preview_size.setCurrentText(scale)
+            self.app.processEvents()
+            widths.append(cards[0].label_thumbnail.width())
+            fonts.append(cards[0]._conform_button.fontInfo().pixelSize())
+        self.assertEqual(widths, [80, 160, 240, 360])
+        page.checkBox_paul_willis_mode.setChecked(False)
+        for scale, conform_width in zip(("Tiny", "Small", "Medium", "Large"), widths):
+            page.comboBox_preview_size.setCurrentText(scale)
+            self.assertEqual(cards[0].label_thumbnail.width(), conform_width)
+        page.checkBox_paul_willis_mode.setChecked(True)
+        self.assertEqual(fonts, [10, 11, 12, 14])
+        page.comboBox_preview_size.setCurrentText("NoThumb")
+        self.assertTrue(cards[0]._thumbnail_display_widget().isHidden())
+        page.comboBox_preview_size.setCurrentText("Medium")
+        page.Search_bar.setText("umbrella010")
+        page._apply_filters(force=True)
+        self.app.processEvents()
+        self.assertEqual(sum(c.isVisible() for c in cards), 1)
+        self.assertLessEqual(cards[0].width(), 560)
+
     def test_filters_stay_on_one_line_with_uniform_box_text(self):
         self.apply_theme()
         page = self.page(jobs_data())

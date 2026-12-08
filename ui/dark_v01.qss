@@ -372,6 +372,7 @@ QLabel#label_thumbnail {
 }
 
 /* Shot Name */
+QLabel#conform_shot_title,
 QLabel#label_shot {
     color: #FFFFFF;
     font-size: 14px;
@@ -2097,4 +2098,21 @@ QPushButton#btn_open_matchmove[has_matchmove="true"],
 QToolButton#btn_open_job_matchmove[has_matchmove="true"],
 QToolButton#btn_open_timeline_assets[has_matchmove="true"] {
     border-left-width: 3px;
+}
+
+/* Conform checklist */
+QPushButton#conform_action[conform_state="ready"] {
+    color: #ffe4af;
+    background-color: #634617;
+    border-color: #a67a33;
+}
+QPushButton#conform_action[conform_state="done"] {
+    color: #d6f5dd;
+    background-color: #2b513a;
+    border-color: #508761;
+}
+QPushButton#conform_action:disabled {
+    color: #a5acb7;
+    background-color: #30343c;
+    border-color: #444b57;
 }

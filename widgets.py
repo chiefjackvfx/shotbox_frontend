@@ -294,12 +294,14 @@ def _set_dynamic_property(widget: QWidget | None, name: str, value) -> None:
     widget.update()
 
 
-def _notify_ancestor_filters(widget: QWidget) -> None:
+def _notify_ancestor_filters(widget: QWidget, *, only_to_conform=False) -> None:
     # NukeDash is a child QMainWindow when embedded in the application.
     parent = widget.parentWidget()
     while parent is not None:
         apply_filters = getattr(parent, "_apply_filters", None)
         if callable(apply_filters):
+            if only_to_conform and not getattr(parent, "show_to_conform", False):
+                return
             if hasattr(parent, "_last_filter_sig"):
                 delattr(parent, "_last_filter_sig")
             apply_filters(force=True)
@@ -857,9 +859,7 @@ class TaskWidget(QWidget):
 
             if hasattr(self, "btn_task_title") and self.btn_task_title:
                 self.btn_task_title.setText(_compact_text(title, 26 if self._compact_mode else 42))
-                tooltip_parts = [part for part in (title, notes) if part]
-                tooltip_text = "\n".join(tooltip_parts)
-                self.btn_task_title.setToolTip(tooltip_text or title)
+                self.btn_task_title.setToolTip(title)
             if hasattr(self, "edit_title_inline") and self.edit_title_inline:
                 self.edit_title_inline.setPlaceholderText("Task name")
                 self.edit_title_inline.setMinimumWidth(110 if self._compact_mode else 150)
@@ -867,7 +867,7 @@ class TaskWidget(QWidget):
             if hasattr(self, "edit_notes_inline") and self.edit_notes_inline:
                 self.edit_notes_inline.setPlaceholderText("Add note...")
                 self.edit_notes_inline.setMinimumWidth(90 if self._compact_mode else 120)
-                self.edit_notes_inline.setToolTip(notes or "Add note")
+                self.edit_notes_inline.setToolTip("Edit notes")
                 self.edit_notes_inline.setVisible(True)
             if self.btn_status:
                 self.btn_status.setText(_compact_text(status_text, 12 if self._compact_mode else 18))
@@ -886,7 +886,7 @@ class TaskWidget(QWidget):
             if hasattr(self, "btn_notes") and self.btn_notes:
                 self.btn_notes.setText("Note")
                 self.btn_notes.setVisible(bool(notes))
-                self.btn_notes.setToolTip(notes or "Edit notes")
+                self.btn_notes.setToolTip("Edit notes")
             if hasattr(self, "btn_hide_task") and self.btn_hide_task:
                 self.btn_hide_task.setText("U" if is_hidden else "H")
                 self.btn_hide_task.setToolTip("Unhide task" if is_hidden else "Hide task")
@@ -894,8 +894,6 @@ class TaskWidget(QWidget):
                 self.btn_delete_task.setVisible(True)
             if hasattr(self, "check_done_task") and self.check_done_task:
                 self._refresh_progress_control()
-            if hasattr(self, "task_frame") and self.task_frame:
-                self.task_frame.setToolTip("\n".join(part for part in (title, notes) if part))
             self._show_inline_title_editor(self._title_edit_active)
         else:
             top_row = getattr(self, "top_row", None)
@@ -949,19 +947,13 @@ class TaskWidget(QWidget):
                     self.btn_hide_task.setText("U" if is_hidden else "H")
                     self.btn_hide_task.setToolTip("Unhide task" if is_hidden else "Hide task")
 
-                tooltip_parts = [title]
-                if notes:
-                    tooltip_parts.append(notes)
-                tooltip_text = "\n".join(tooltip_parts)
-                self.btn_task_title.setToolTip(tooltip_text)
-                if hasattr(self, "task_frame") and self.task_frame:
-                    self.task_frame.setToolTip(tooltip_text)
+                self.btn_task_title.setToolTip(title)
             else:
                 self.btn_task_title.setText(title)
                 self.btn_task_title.setToolTip(title)
                 if hasattr(self, "btn_notes") and self.btn_notes:
                     self.btn_notes.setText(notes or "No notes")
-                    self.btn_notes.setToolTip(notes)
+                    self.btn_notes.setToolTip("Edit notes")
                 if self.btn_status:
                     self.btn_status.setText(status_text)
                     self.btn_status.setToolTip(status_text)
@@ -975,8 +967,6 @@ class TaskWidget(QWidget):
                 if hasattr(self, "btn_hide_task") and self.btn_hide_task:
                     self.btn_hide_task.setText("Unhide" if is_hidden else "Hide")
                     self.btn_hide_task.setToolTip("Hide/Unhide task")
-                if hasattr(self, "task_frame") and self.task_frame:
-                    self.task_frame.setToolTip(notes)
 
         self._set_done_state_properties(is_done)
         self._refresh_progress_control()
@@ -1137,7 +1127,7 @@ class TaskWidget(QWidget):
                 self.btn_notes.setText(notes or "No notes")
         if hasattr(self, "edit_notes_inline") and self.edit_notes_inline:
             self._set_inline_notes_text(notes)
-            self.edit_notes_inline.setToolTip(notes or "Add note")
+            self.edit_notes_inline.setToolTip("Edit notes")
 
         if hasattr(self, "btn_hide_task") and self.btn_hide_task:
             self.btn_hide_task.setText("Unhide" if task_data.get("hidden") else "Hide")
@@ -1402,6 +1392,108 @@ class ShotCard(QWidget):
 
         self.update_from_data(data)
         self.set_tasks_visible(self._tasks_visible)
+        self.set_paul_willis_mode(bool(getattr(parent, "_paul_willis_mode", False)))
+
+    def set_paul_willis_mode(self, enabled: bool) -> None:
+        if enabled == getattr(self, "_paul_willis_mode", False):
+            return
+        self._paul_willis_mode = enabled
+        if not hasattr(self, "_conform_panel"):
+            self._conform_panel = QWidget(self.frame_7)
+            self.main_horizontal_layout.addWidget(self._conform_panel)
+            panel = QVBoxLayout(self._conform_panel)
+            panel.setContentsMargins(8, 7, 8, 7)
+            panel.setSpacing(6)
+            self._conform_layout = QHBoxLayout()
+            panel.addLayout(self._conform_layout)
+            self._conform_layout.setSpacing(10)
+            details = QVBoxLayout()
+            details.setSpacing(3)
+            self._conform_layout.addLayout(details, 1)
+            self._conform_title = QLabel()
+            self._conform_title.setObjectName("conform_shot_title")
+            font = self.label_shot.font()
+            font.setBold(True)
+            self._conform_title.setFont(font)
+            self._conform_latest = QLabel()
+            self._conform_latest.setObjectName("conform_filename")
+            self._conform_frames = QLabel()
+            self._conform_history = QLabel()
+            latest_heading = QLabel("Latest render")
+            history_heading = QLabel("Last conform")
+            for heading in (latest_heading, history_heading):
+                heading.setObjectName("conform_caption")
+            for label in (self._conform_title, latest_heading, self._conform_latest,
+                          self._conform_frames, history_heading, self._conform_history):
+                if label is history_heading:
+                    details.addSpacing(3)
+                label.setTextFormat(Qt.TextFormat.PlainText)
+                label.setWordWrap(True)
+                details.addWidget(label)
+            actions = QHBoxLayout()
+            details.addSpacing(3)
+            details.addLayout(actions)
+            details.addStretch()
+            actions.setSpacing(6)
+            self._open_renders_button = QPushButton("Open renders")
+            self._open_renders_button.clicked.connect(self._open_comp_renders)
+            self._conform_button = QPushButton()
+            self._conform_button.setObjectName("conform_action")
+            self._conform_button.setDefault(True)
+            self._conform_button.clicked.connect(self._on_push_to_dvr_clicked)
+            actions.addWidget(self._conform_button)
+            actions.addWidget(self._open_renders_button)
+            actions.addStretch()
+
+            self._conform_note_section = QWidget()
+            notes = QVBoxLayout(self._conform_note_section)
+            notes.setContentsMargins(0, 0, 0, 0)
+            notes.setSpacing(3)
+            divider = QFrame()
+            divider.setFrameShape(QFrame.Shape.HLine)
+            notes.addWidget(divider)
+            note_heading = QLabel("Shot note")
+            note_heading.setObjectName("conform_caption")
+            notes.addWidget(note_heading)
+            self._conform_shot_note = QLabel()
+            self._conform_shot_note.setObjectName("conform_note")
+            self._conform_shot_note.setTextFormat(Qt.TextFormat.PlainText)
+            self._conform_shot_note.setWordWrap(True)
+            notes.addWidget(self._conform_shot_note)
+            panel.addWidget(self._conform_note_section)
+            panel.addStretch()
+
+        preview = self._thumbnail_display_widget()
+        if enabled:
+            self._apply_conform_scale()
+            self._conform_layout.insertWidget(0, preview, 0, Qt.AlignmentFlag.AlignTop)
+            self._refresh_last_conform_indicator()
+        else:
+            self.horizontalLayout_2.insertWidget(0, preview)
+        preview.setVisible(self._thumbnails_enabled)
+        self.content_container.setVisible(not enabled)
+        self._conform_panel.setVisible(enabled)
+        self._apply_thumb_scale()
+        self.updateGeometry()
+
+    def _apply_conform_scale(self):
+        # Match the dashboard scale presets while keeping the checklist compact.
+        width = self._base_thumb_target_width
+        pixels = {80: 10, 160: 11, 240: 12, 360: 14}.get(width, 12)
+        if self._conform_panel.property("font_pixels") == pixels:
+            return
+        self._conform_panel.setProperty("font_pixels", pixels)
+        self._conform_panel.setStyleSheet(
+            f"QLabel, QPushButton {{ font-size: {pixels}px; }}"
+            f"QLabel#conform_shot_title {{ font-size: {pixels + 4}px; font-weight: bold; }}"
+            f"QLabel#conform_filename {{ font-size: {pixels + 1}px; font-weight: bold; }}"
+            "QLabel#conform_caption { font-family: sans-serif; font-weight: bold; }"
+            f"QLabel#conform_note {{ font-family: sans-serif; font-size: {pixels + 1}px; }}"
+        )
+
+    def _open_comp_renders(self):
+        if self.shot_dir:
+            self._open_shot_location(Path(self._normalized_shot_dir()) / "renders" / "comp")
 
     def _set_shot_labels(self, data):
         self.label_shot.setText(data.get("title", "") or "")
@@ -1459,6 +1551,7 @@ class ShotCard(QWidget):
         render_dir: str | None = None,
         render_version: int | None = None,
         render_mtime: float | None = None,
+        render_frame_count: int | None = None,
     ) -> None:
         self._last_render_file = render_relpath or render_display
         self._last_render_mtime = render_mtime
@@ -1469,6 +1562,7 @@ class ShotCard(QWidget):
         self.btn_latest_render.setProperty("render_sequence_path", render_sequence_path)
         self.btn_latest_render.setProperty("render_dir", render_dir)
         self.btn_latest_render.setProperty("render_version", render_version)
+        self.btn_latest_render.setProperty("frame_count", render_frame_count)
         self._set_render_button_text()
         self._refresh_last_conform_indicator()
         self._apply_compact_tooltips()
@@ -1493,6 +1587,7 @@ class ShotCard(QWidget):
             snapshot.render_dir,
             snapshot.render_version,
             snapshot.render_mtime,
+            snapshot.render_frame_count,
             snapshot.preview_path,
             snapshot.preview_name,
             snapshot.preview_version,
@@ -1515,6 +1610,7 @@ class ShotCard(QWidget):
             render_dir=snapshot.render_dir,
             render_version=snapshot.render_version,
             render_mtime=snapshot.render_mtime,
+            render_frame_count=snapshot.render_frame_count,
         )
 
         preview_relative = None
@@ -2195,6 +2291,40 @@ class ShotCard(QWidget):
             and conformed_name not in ("", "none")
             and conformed_name == identity(current_render)
         )
+        if getattr(self, "_paul_willis_mode", False):
+            self._conform_title.setText(self.label_shot.text())
+            latest = str(current_render or "None").replace("\\", "/").rsplit("/", 1)[-1]
+            if current_render:
+                count = self.btn_latest_render.property("frame_count")
+                units = "frame" if count == 1 else "frames"
+                length = f"{count} {units}" if count is not None else "Frame count unavailable"
+                range_match = re.fullmatch(r"(.+\.exr)\s+(\d+-\d+)", latest, re.IGNORECASE)
+                if range_match:
+                    latest, frame_range = range_match.groups()
+                    length = f"{length}   ·   Range {frame_range}"
+                self._conform_frames.setText(length)
+            self._conform_frames.setVisible(bool(current_render))
+            self._conform_latest.setText(latest)
+            history = last_conform if conformed_name not in ("", "none") else "No conform recorded"
+            self._conform_history.setText(str(history))
+            note = (self.data or {}).get("notes") or ""
+            self._conform_shot_note.setText(note.strip())
+            self._conform_note_section.setVisible(bool(note.strip()))
+            self._open_renders_button.setEnabled(bool(self.shot_dir))
+            version = self.btn_latest_render.property("render_version")
+            available = bool(self.btn_latest_render.property("file_path"))
+            if is_conformed:
+                action, state = "✓ Up to date", "done"
+            elif available:
+                action, state = "Conform", "ready"
+            else:
+                action, state = "No render", "unavailable"
+            if available and isinstance(version, int):
+                action += f" v{version:03d}"
+            self._conform_button.setText(action)
+            self._conform_button.setEnabled(available)
+            self._conform_button.setToolTip("Conform this render again" if is_conformed else "")
+            _set_dynamic_property(self._conform_button, "conform_state", state)
         _set_dynamic_property(self.btn_latest_render, "is_conformed", "true" if is_conformed else "false")
         if hasattr(self, "label_last_conform"):
             self.label_last_conform.setText(str(last_conform) if conformed_name not in ("", "none") else "None")
@@ -2211,8 +2341,7 @@ class ShotCard(QWidget):
 
     def _apply_compact_tooltips(self) -> None:
         title = str((self.data or {}).get("title", "") or "")
-        notes = str((self.data or {}).get("notes", "") or "")
-        tooltip_parts = [part for part in (title, notes) if part]
+        tooltip_parts = [title] if title else []
         if hasattr(self, "label_colourspace"):
             colourspace = str((self.data or {}).get("colourspace", "") or "")
             if colourspace:
@@ -2220,13 +2349,7 @@ class ShotCard(QWidget):
         original_clip = str((self.data or {}).get("original_clip", "") or "")
         if original_clip:
             tooltip_parts.append(f"Clip: {Path(original_clip).name}")
-        if tooltip_parts:
-            tooltip_text = "\n".join(tooltip_parts)
-            self.frame_7.setToolTip(tooltip_text)
-            self.label_shot.setToolTip(tooltip_text)
-        else:
-            self.frame_7.setToolTip("")
-            self.label_shot.setToolTip("")
+        self.label_shot.setToolTip("\n".join(tooltip_parts))
 
         render_parts = []
         last_render_mtime = getattr(self, "_last_render_mtime", None)
@@ -3054,41 +3177,14 @@ class ShotCard(QWidget):
             file_changed = (self._last_render_file != render_id)
             file_modified = (self._last_render_mtime != current_mtime) if (self._last_render_mtime and current_mtime) else False
             
-            if file_changed or file_modified:
-                # Debug: uncomment to see file changes
-                # if file_changed:
-                #     print(f"🎬 New render: {self._last_render_file} → {render_display}")
-                # else:
-                #     print(f"📝 Render updated: {render_display}")
-                
-                # Store file path on button for context menu
-                self.btn_latest_render.setProperty("file_path", render_path)
-                self.btn_latest_render.setProperty("render_relpath", render_relpath)
-                self.btn_latest_render.setProperty("render_display", render_display)
-                self.btn_latest_render.setProperty("render_type", render_info.get("type"))
-                self.btn_latest_render.setProperty("render_sequence_path", render_sequence_path)
-                self.btn_latest_render.setProperty("render_dir", render_dir)
-                self.btn_latest_render.setProperty("render_version", render_version)
-                self._set_render_button_text()
-                
-                # Reconnect button
-                try:
-                    self.btn_latest_render.clicked.disconnect()
-                except:
-                    pass
-                
-                # Capture in closure
-                rpath = render_path
-                self.btn_latest_render.clicked.connect(self._on_push_to_dvr_clicked)
-                
-                # Update tracking
-                self._last_render_file = render_id
-                self._last_render_mtime = current_mtime
-                
-                # Update tooltip immediately
-                self._update_render_tooltip()
-                
-                self._refresh_last_conform_indicator()
+            frame_count = render_info.get("frame_count")
+            if file_changed or file_modified or frame_count != self.btn_latest_render.property("frame_count"):
+                self._set_render_file_state(
+                    render_path=render_path, render_relpath=render_relpath, render_display=render_display,
+                    render_type=render_info.get("type"), render_sequence_path=render_sequence_path,
+                    render_dir=render_dir, render_version=render_version, render_mtime=current_mtime,
+                    render_frame_count=frame_count,
+                )
 
                 # Update API with new render name
                 if render_relpath:
@@ -3976,6 +4072,7 @@ class ShotCard(QWidget):
             self.data['last_conform'] = render_display
             self._refresh_last_conform_indicator()
             self._apply_compact_tooltips()
+            _notify_ancestor_filters(self, only_to_conform=True)
 
 
     def contextMenuEvent(self, event):
@@ -4104,6 +4201,9 @@ class ShotCard(QWidget):
     def set_thumbnail_width(self, width: int):
         self._thumb_target_width = max(1, int(width))
         self._base_thumb_target_width = self._thumb_target_width
+        if getattr(self, "_paul_willis_mode", False):
+            self._apply_conform_scale()
+            self.updateGeometry()
         if self._thumbnails_enabled:
             self._apply_thumb_scale()
         if getattr(self, "_v02_grid", False):
@@ -4168,6 +4268,7 @@ class TimelineFrame(QWidget):
         desired_order: list[str] | None = None,
         quick_view_controller=None,
         tasks_visible=True,
+        paul_willis_mode=False,
     ):
         super().__init__()
         timeline = timeline or {}
@@ -4175,6 +4276,7 @@ class TimelineFrame(QWidget):
         self._last_timeline = timeline  # keep a copy for refreshes
         self._layout_mode = _normalize_layout_mode(layout_mode)
         self._compact_mode = bool(compact_mode)
+        self._paul_willis_mode = paul_willis_mode
         self._tasks_visible = bool(tasks_visible)
         self._task_style = _normalize_task_style(task_style)
         self._nuke_open_handler = nuke_open_handler

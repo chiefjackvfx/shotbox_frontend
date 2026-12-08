@@ -32,21 +32,29 @@ class MasonryLayout(FlowLayout):
         target_width = max(1, max(preferred_widths, default=self.target_width))
         columns = min(max(1, len(visible_items)), max(1, (width + gap) // (target_width + gap)))
         card_width, extra_pixels = divmod(max(1, width - gap * (columns - 1)), columns)
-        y = top
+        # Leave unused columns outside the cards on sparse conform timelines.
+        conform_grid = bool(visible_items and getattr(visible_items[0].widget(), "_paul_willis_mode", False))
+        if conform_grid:
+            card_width = min(card_width, target_width + 32)
+        measured = []
+        for index, item in enumerate(visible_items):
+            widget = item.widget()
+            assigned_width = card_width + (index % columns < extra_pixels)
+            prepare = getattr(widget, "prepare_layout_width", None)
+            # Qt probes widths while sizing scroll areas. Only rearrange a live card.
+            if not test_only and prepare is not None:
+                prepare(assigned_width)
+            height = item.heightForWidth(assigned_width) if item.hasHeightForWidth() else item.sizeHint().height()
+            height = max(height, item.minimumSize().height(), widget.minimumHeight())
+            measured.append((item, assigned_width, height))
 
-        for start in range(0, len(visible_items), columns):
+        common_height = max((height for _, _, height in measured), default=0) if conform_grid else 0
+        y = top
+        for start in range(0, len(measured), columns):
             x = left
             row_height = 0
-            for column, item in enumerate(visible_items[start:start + columns]):
-                widget = item.widget()
-                assigned_width = card_width + (column < extra_pixels)
-                prepare = getattr(widget, "prepare_layout_width", None)
-                # Qt probes widths (including zero) while sizing scroll areas.
-                # A measurement must never resize previews or rearrange controls.
-                if not test_only and prepare is not None:
-                    prepare(assigned_width)
-                height = item.heightForWidth(assigned_width) if item.hasHeightForWidth() else item.sizeHint().height()
-                height = max(height, item.minimumSize().height(), widget.minimumHeight())
+            for item, assigned_width, natural_height in measured[start:start + columns]:
+                height = common_height if conform_grid else natural_height
                 if not test_only:
                     item.setGeometry(QRect(rect.x() + x, rect.y() + y, assigned_width, height))
                 row_height = max(row_height, height)
