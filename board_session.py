@@ -45,6 +45,7 @@ class BoardSessions:
                     info.block(origin(target) != key or bool(target.userInfo()))
 
             profile = QWebEngineProfile()
+            profile.setHttpUserAgent(profile.httpUserAgent() + " ShotboxDesktop/1")
             profile.origin_filter = OriginFilter(profile)
             profile.setUrlRequestInterceptor(profile.origin_filter)
             self._profiles[key] = profile

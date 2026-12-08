@@ -6,6 +6,10 @@ All notable frontend publish changes should be documented in this file.
 
 ### Added
 
+- [2026-12-08 02:42:13 PM +00:00] Identify each desktop launch across its API requests.
+
+- [2026-12-08 02:37:16 PM +00:00] Identify desktop API and embedded board traffic in monitor.
+
 ### Changed
 
 ### Fixed

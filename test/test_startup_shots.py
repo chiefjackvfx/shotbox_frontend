@@ -11,6 +11,7 @@ import requests
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication
 from artist_session import StartupShots
+from traffic_identity import DESKTOP_HEADERS
 from page_nukedash import ApiWorker
 
 
@@ -32,7 +33,7 @@ class StartupShotsTests(unittest.TestCase):
         response.__enter__.return_value.json.return_value = [{"id": 1, "timelines": []}]
 
         def get(url, *, headers, timeout):
-            self.assertEqual((url, headers), (self.worker.api.base_url, {"X-ShotBox-User": "avery"}))
+            self.assertEqual((url, headers), (self.worker.api.base_url, {**DESKTOP_HEADERS, "X-ShotBox-User": "avery"}))
             entered.set()
             release.wait(2)
             return response

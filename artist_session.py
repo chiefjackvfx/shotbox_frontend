@@ -12,6 +12,7 @@ import requests
 from PyQt6.QtCore import QEventLoop, QPoint, QRect, QSettings, Qt, QTimer
 from PyQt6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
+from traffic_identity import DESKTOP_HEADERS
 from artist_picker import ProfileSplash
 from nuke_lock_utils import local_machine_name
 from settings import DEFAULT_SETTINGS, SettingsManager, get_settings_file_path, install_settings_manager
@@ -47,7 +48,7 @@ class StartupShots:
 
     def _fetch(self):
         try:
-            with requests.get(self.url, headers={"X-ShotBox-User": self.username}, timeout=6) as response:
+            with requests.get(self.url, headers={**DESKTOP_HEADERS, "X-ShotBox-User": self.username}, timeout=6) as response:
                 response.raise_for_status()
                 jobs = response.json()
                 if isinstance(jobs, list):
@@ -73,7 +74,7 @@ class ArtistSettings(SettingsManager):
         self.workstation = workstation
         self.url = f"{server}/api/artist-profiles/{artist['id']}"
         self.save_error = ""
-        self.headers = {"X-ShotBox-User": artist["username"]}
+        self.headers = {**DESKTOP_HEADERS, "X-ShotBox-User": artist["username"]}
         response = requests.get(self.url, headers=self.headers, timeout=5)
         response.raise_for_status()
         profile_path = response.headers.get("X-Shotbox-Profile-Path")
@@ -165,7 +166,7 @@ def fetch_roster(server, picker, on_finished):
 
     def fetch():
         try:
-            response = requests.get(f"{server}/api/artist-profiles", timeout=5)
+            response = requests.get(f"{server}/api/artist-profiles", headers=DESKTOP_HEADERS, timeout=5)
             response.raise_for_status()
             result.set_result(response.json())
         except Exception as exc:

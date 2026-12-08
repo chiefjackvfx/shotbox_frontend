@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 
 import requests
 
+from traffic_identity import DESKTOP_HEADERS
 from nuke_lock_utils import local_machine_name, local_system_id, normalize_system_id
 from nuke_lock_identity import NukeLockIdentityStore, canonical_server_url
 
@@ -100,6 +101,7 @@ class DjangoAPI:
         # Use provided URL, or class default
         self.base_url = base_url or DjangoAPI._default_base_url
         self._s = requests.Session()
+        self._s.headers.update(DESKTOP_HEADERS)
         self._timeout = float(timeout)
         self._retry_count = max(0, int(retry_count))
         self._retry_backoff = max(0.0, float(retry_backoff))
